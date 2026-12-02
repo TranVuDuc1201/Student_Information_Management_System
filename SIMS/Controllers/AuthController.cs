@@ -4,12 +4,14 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Models.ViewModels;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Controllers
 {
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public class AuthController : Controller
     {
         private readonly IAuthService _authService;
@@ -25,7 +27,7 @@ namespace SIMS.Controllers
             // If already authenticated, redirect to appropriate portal
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (User.IsInRole("Admin")) return RedirectToAction("Index", "Admin");
+                if (User.IsInRole("SystemAdmin") || User.IsInRole("Admin")) return RedirectToAction("Index", "Admin");
                 if (User.IsInRole("Faculty")) return RedirectToAction("Index", "Faculty");
                 return RedirectToAction("Index", "Student");
             }
@@ -58,12 +60,21 @@ namespace SIMS.Controllers
                     new Claim(ClaimTypes.Role, result.Role)
                 };
 
+                // Ensure SystemAdmin compatibility
+                if (result.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase) || result.Role.Equals("SystemAdmin", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!claims.Exists(c => c.Type == ClaimTypes.Role && c.Value == "SystemAdmin"))
+                    {
+                        claims.Add(new Claim(ClaimTypes.Role, "SystemAdmin"));
+                    }
+                }
+
                 var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
                 var authProperties = new AuthenticationProperties
                 {
                     IsPersistent = model.RememberMe,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7)
+                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(60)
                 };
 
                 await HttpContext.SignInAsync(
@@ -117,9 +128,21 @@ namespace SIMS.Controllers
         }
 
         [HttpGet]
+        [HttpPost]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Logout()
         {
+            // Sign out from cookie authentication
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            // Delete the authentication cookie explicitly
+            Response.Cookies.Delete(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            // Set anti-cache headers to prevent browser back-button caching
+            Response.Headers.Append("Cache-Control", "no-cache, no-store, must-revalidate");
+            Response.Headers.Append("Pragma", "no-cache");
+            Response.Headers.Append("Expires", "0");
+
             TempData["SuccessMessage"] = "You have been signed out successfully.";
             return RedirectToAction("Login", "Auth");
         }

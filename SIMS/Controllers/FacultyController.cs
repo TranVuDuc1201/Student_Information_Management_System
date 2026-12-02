@@ -1,11 +1,14 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Models.ViewModels;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Controllers
 {
+    [Authorize(Roles = "Faculty")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
     public class FacultyController : Controller
     {
         private readonly IFacultyService _facultyService;

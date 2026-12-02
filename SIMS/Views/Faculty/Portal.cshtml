@@ -8,8 +8,8 @@
 <div class="d-flex min-vh-100">
     <!-- Faculty Sidebar -->
     <aside class="portal-sidebar d-none d-lg-flex flex-column p-3 position-sticky top-0" style="width: 280px; height: 100vh;">
-        <div class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom">
-            <div class="brand-icon" style="background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);">
+        <div class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom" style="border-color: var(--color-orange-200) !important;">
+            <div class="brand-icon">
                 <i class="bi bi-person-video3 text-white fs-5"></i>
             </div>
             <div>
@@ -26,7 +26,7 @@
             <a href="#" class="sidebar-nav-item">
                 <i class="bi bi-collection-play-fill"></i>
                 <span>My Assigned Courses</span>
-                <span class="badge rounded-pill bg-info ms-auto">@Model.AssignedCourses.Count</span>
+                <span class="badge rounded-pill badge-soft-info ms-auto">@Model.AssignedCourses.Count</span>
             </a>
             <a href="#" class="sidebar-nav-item">
                 <i class="bi bi-people-fill"></i>
@@ -40,7 +40,7 @@
                 <i class="bi bi-calendar-check"></i>
                 <span>Office Hours & Advising</span>
             </a>
-            <div class="border-top my-3"></div>
+            <div class="border-top my-3" style="border-color: var(--color-orange-200) !important;"></div>
             <a href="#" class="sidebar-nav-item text-muted">
                 <i class="bi bi-gear-fill"></i>
                 <span>Grading Scheme Config</span>
@@ -48,53 +48,71 @@
         </nav>
 
         <div class="glass-card p-3 d-flex align-items-center gap-3 mt-auto">
-            <div class="brand-icon rounded-circle" style="width: 42px; height: 42px; background: #06b6d4;">
-                <i class="bi bi-mortarboard text-white"></i>
+            <div class="brand-icon rounded-circle" style="width: 42px; height: 42px;">
+                <i class="bi bi-person-badge-fill text-white"></i>
             </div>
             <div class="overflow-hidden">
-                <div class="fw-bold small text-truncate">@Model.FacultyName</div>
+                <div class="fw-bold small text-truncate text-dark">@Model.FacultyName</div>
                 <div class="text-muted small" style="font-size: 0.75rem;">Faculty ID: PROF-2026</div>
             </div>
-            <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger" title="Sign Out">
+            <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger border" title="Sign Out">
                 <i class="bi bi-box-arrow-right"></i>
             </a>
         </div>
     </aside>
 
     <!-- Faculty Workspace Content Area -->
-    <div class="flex-grow-1 d-flex flex-column bg-surface min-vh-100 overflow-hidden">
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
         <!-- Top Toolbar -->
         <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultyNav">
-                    <i class="bi bi-list fs-5"></i>
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultyNav">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);"></i>
                 </button>
                 <div>
-                    <h5 class="fw-bold m-0 font-heading">Course Grade Entry & Evaluation</h5>
+                    <h5 class="fw-bold m-0 font-heading text-dark">Course Grade Entry & Evaluation</h5>
                     <span class="small text-muted">@Model.Department &bull; @Model.Semester</span>
                 </div>
             </div>
 
             <div class="d-flex align-items-center gap-2">
                 <div class="dropdown">
-                    <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown">
+                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3 dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <i class="bi bi-arrow-repeat me-1"></i> Switch Role
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3" style="border: 1px solid var(--color-orange-200) !important;">
                         <li><a class="dropdown-item" asp-controller="Student" asp-action="Index">Student View</a></li>
-                        <li><a class="dropdown-item active" asp-controller="Faculty" asp-action="Index">Faculty View</a></li>
+                        <li><a class="dropdown-item active" style="background-color: var(--sims-primary); color: #fff;" asp-controller="Faculty" asp-action="Index">Faculty View</a></li>
                         <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Admin View</a></li>
                     </ul>
                 </div>
             </div>
         </header>
 
+        <!-- Offcanvas Mobile Navigation for Faculty -->
+        <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileFacultyNav" style="background: var(--sims-bg);">
+            <div class="offcanvas-header border-bottom" style="border-color: var(--color-orange-200) !important;">
+                <h5 class="offcanvas-title gradient-text fw-bold">SIMS Faculty</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+            </div>
+            <div class="offcanvas-body d-flex flex-column">
+                <nav class="nav flex-column gap-2">
+                    <a href="#" class="sidebar-nav-item active"><i class="bi bi-table"></i> Grade Book</a>
+                    <a href="#" class="sidebar-nav-item"><i class="bi bi-collection-play-fill"></i> Assigned Courses</a>
+                    <a href="#" class="sidebar-nav-item"><i class="bi bi-people-fill"></i> Student Rosters</a>
+                </nav>
+                <div class="mt-auto pt-3 border-top" style="border-color: var(--color-orange-200) !important;">
+                    <a asp-controller="Auth" asp-action="Logout" class="btn btn-outline-danger w-100 rounded-pill">Sign Out</a>
+                </div>
+            </div>
+        </div>
+
         <!-- Main Body -->
         <main class="p-3 p-lg-4 overflow-auto">
             @if (TempData["SuccessMessage"] != null)
             {
-                <div class="alert alert-success border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm">
-                    <i class="bi bi-check-circle-fill fs-5"></i>
+                <div class="alert alert-success border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5 text-success"></i>
                     <div>@TempData["SuccessMessage"]</div>
                 </div>
             }
@@ -134,7 +152,7 @@
                             </label>
                         </div>
                         <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-light border rounded-pill px-3" type="button" onclick="alert('Exporting grade sheet to CSV...')">
+                            <button class="btn btn-sm btn-light border rounded-pill px-3 fw-semibold text-secondary" type="button" onclick="alert('Exporting grade sheet to CSV...')">
                                 <i class="bi bi-file-earmark-excel text-success me-1"></i> Export CSV
                             </button>
                             <button class="btn btn-sm btn-primary-gradient rounded-pill px-3" type="submit" form="gradeSheetForm">
@@ -145,7 +163,7 @@
                 </div>
 
                 <!-- Stats summary badges -->
-                <div class="row g-3 mt-3 pt-3 border-top">
+                <div class="row g-3 mt-3 pt-3 border-top" style="border-color: var(--color-orange-200) !important;">
                     <div class="col-6 col-md-3">
                         <div class="small text-muted">Total Enrolled</div>
                         <div class="fw-bold fs-5 text-dark">@Model.StudentGrades.Count Students</div>
@@ -156,11 +174,11 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="small text-muted">Pending Submissions</div>
-                        <div class="fw-bold fs-5 text-warning">@Model.PendingCount</div>
+                        <div class="fw-bold fs-5" style="color: var(--sims-warning-text);">@Model.PendingCount</div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="small text-muted">Class Average</div>
-                        <div class="fw-bold fs-5 text-primary">87.75% (3.68 GPA)</div>
+                        <div class="fw-bold fs-5" style="color: var(--sims-primary-text);">87.75% (3.68 GPA)</div>
                     </div>
                 </div>
             </div>
@@ -201,10 +219,10 @@
                                         <!-- Student Info -->
                                         <td>
                                             <div class="d-flex align-items-center gap-3">
-                                                <img src="@item.AvatarUrl" alt="@item.StudentName" class="rounded-circle border" style="width: 36px; height: 36px; object-fit: cover;">
+                                                <img src="@item.AvatarUrl" alt="@item.StudentName" class="rounded-circle border" style="width: 36px; height: 36px; object-fit: cover; border-color: var(--color-orange-200) !important;">
                                                 <div>
                                                     <span class="fw-bold d-block text-dark">@item.StudentName</span>
-                                                    <span class="badge bg-light text-muted border small">@item.StudentCode</span>
+                                                    <span class="badge badge-soft-primary small rounded-pill">@item.StudentCode</span>
                                                 </div>
                                             </div>
                                         </td>
@@ -243,7 +261,7 @@
 
                                         <!-- Total Calculated -->
                                         <td class="text-center">
-                                            <span class="fw-extrabold fs-6 text-primary cell-total">
+                                            <span class="fw-extrabold fs-6 cell-total" style="color: var(--sims-primary-text);">
                                                 @(item.TotalCalculatedScore.HasValue ? item.TotalCalculatedScore.Value.ToString("0.0") : "--")
                                             </span>
                                             <input type="hidden" name="StudentGrades[@i].TotalCalculatedScore" class="input-hidden-total" value="@item.TotalCalculatedScore" />
@@ -259,7 +277,7 @@
 
                                         <!-- Status -->
                                         <td class="text-center">
-                                            <span class="badge @(item.Status == "Submitted" ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning") rounded-pill px-2 py-1 small">
+                                            <span class="badge @(item.Status == "Submitted" ? "badge-soft-success" : "badge-soft-warning") rounded-pill px-2 py-1 small">
                                                 <i class="bi @(item.Status == "Submitted" ? "bi-check2" : "bi-clock") me-1"></i>
                                                 @item.Status
                                             </span>
@@ -278,9 +296,9 @@
                     </div>
 
                     <!-- Bottom Action Bar -->
-                    <div class="p-3 bg-light d-flex justify-content-between align-items-center border-top">
+                    <div class="p-3 d-flex justify-content-between align-items-center border-top" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
                         <small class="text-muted">
-                            <i class="bi bi-info-circle me-1"></i> Changes calculate dynamically. Press <strong>Save & Notify</strong> to commit grades to student transcripts.
+                            <i class="bi bi-info-circle me-1" style="color: var(--sims-primary);"></i> Changes calculate dynamically. Press <strong>Save & Notify</strong> to commit grades to student transcripts.
                         </small>
                         <button type="submit" class="btn btn-primary-gradient px-4 py-2 rounded-pill fw-bold">
                             <i class="bi bi-check2-circle me-1"></i> Save & Notify Students
@@ -343,4 +361,3 @@
         });
     </script>
 }
-

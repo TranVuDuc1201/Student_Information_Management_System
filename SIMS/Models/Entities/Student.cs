@@ -35,5 +35,6 @@ namespace SIMS.Models.Entities
         public virtual ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
         public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
         public virtual ICollection<SemesterGpaHistory> GpaHistories { get; set; } = new List<SemesterGpaHistory>();
+        public virtual ICollection<SupportTicket> SupportTickets { get; set; } = new List<SupportTicket>();
     }
 }

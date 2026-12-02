@@ -7,7 +7,8 @@ using SIMS.Services.Interfaces;
 
 namespace SIMS.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "SystemAdmin")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
     public class AdminController : Controller
     {
         private readonly IAdminService _adminService;
