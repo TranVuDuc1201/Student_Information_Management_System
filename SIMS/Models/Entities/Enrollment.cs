@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -40,6 +41,8 @@ namespace SIMS.Models.Entities
 
         [ForeignKey(nameof(CourseId))]
         public virtual Course Course { get; set; } = null!;
+
+        public virtual ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
     }
 }
 

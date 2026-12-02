@@ -1,6 +1,4 @@
-﻿/* Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-for details on configuring this project to bundle and minify static web assets. */
-
+/* Scoped layout styles aligned with Energetic Soft Orange */
 a.navbar-brand {
   white-space: normal;
   text-align: center;
@@ -8,30 +6,36 @@ a.navbar-brand {
 }
 
 a {
-  color: #0077cc;
+  color: var(--sims-primary-text, #C2410C);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+a:hover {
+  color: var(--sims-primary, #F97316);
 }
 
 .btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+  color: #fff !important;
+  background-color: var(--sims-primary, #F97316) !important;
+  border-color: var(--sims-primary, #F97316) !important;
 }
 
 .nav-pills .nav-link.active, .nav-pills .show > .nav-link {
   color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+  background-color: var(--sims-primary, #F97316);
+  border-color: var(--sims-primary, #F97316);
 }
 
 .border-top {
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--color-orange-200, #FED7AA) !important;
 }
 .border-bottom {
-  border-bottom: 1px solid #e5e5e5;
+  border-bottom: 1px solid var(--color-orange-200, #FED7AA) !important;
 }
 
 .box-shadow {
-  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
+  box-shadow: 0 .25rem .75rem rgba(249, 115, 22, .08);
 }
 
 button.accept-policy {

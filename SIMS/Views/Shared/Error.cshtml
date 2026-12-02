@@ -1,25 +1,32 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Error - SIMS";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="row justify-content-center py-5">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="glass-card p-4 p-md-5 text-center">
+            <div class="stat-icon badge-soft-danger mx-auto mb-3" style="width: 64px; height: 64px; font-size: 2rem;">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+            </div>
+            <h2 class="fw-bold font-heading mb-2 text-dark">An Error Occurred</h2>
+            <p class="text-secondary mb-4">
+                We encountered an unexpected issue while processing your request. Please try again or return to the main portal.
+            </p>
 
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
+            @if (Model.ShowRequestId)
+            {
+                <div class="p-3 rounded-4 mb-4 text-start" style="background: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
+                    <div class="small text-muted mb-1">Request Tracking ID</div>
+                    <code class="fw-bold" style="color: var(--sims-primary-text);">@Model.RequestId</code>
+                </div>
+            }
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+            <div class="d-flex justify-content-center gap-2">
+                <a asp-controller="Auth" asp-action="Login" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                    <i class="bi bi-house-door-fill me-1"></i> Return to Sign In
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

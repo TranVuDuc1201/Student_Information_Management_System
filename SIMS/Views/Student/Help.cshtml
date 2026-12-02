@@ -1,0 +1,957 @@
+@model SIMS.Models.ViewModels.StudentHelpViewModel
+@{
+    ViewData["Title"] = "Student Portal - Help & Advising";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+
+    var ticketStatuses = new[] { "All", "Open", "In Review", "Resolved", "Closed" };
+    var faqCategories = new[] { "All", "Grades & GPA", "Courses", "Attendance", "Account" };
+}
+
+<style>
+    .help-filter-pill {
+        color: var(--sims-text-muted);
+        background: transparent;
+        transition: all 0.2s ease;
+    }
+
+    .help-filter-pill:hover {
+        color: var(--sims-primary-text);
+    }
+
+    .help-filter-pill.active-pill {
+        background: #ffffff;
+        color: var(--sims-primary-text);
+        box-shadow: 0 2px 8px rgba(249, 115, 22, 0.14);
+    }
+
+    .faq-cat-pill {
+        border: 1px solid var(--color-orange-200);
+        background: #ffffff;
+        color: var(--sims-text-muted);
+        font-weight: 600;
+        transition: all 0.18s ease;
+    }
+
+    .faq-cat-pill:hover {
+        border-color: var(--sims-primary);
+        color: var(--sims-primary-text);
+    }
+
+    .faq-cat-pill.active {
+        background: var(--sims-primary);
+        border-color: var(--sims-primary);
+        color: #ffffff;
+    }
+
+    .sims-accordion .accordion-item {
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid var(--color-orange-200);
+        border-radius: var(--radius-md) !important;
+        margin-bottom: 0.65rem;
+        overflow: hidden;
+    }
+
+    .sims-accordion .accordion-button {
+        background: transparent;
+        color: var(--sims-text-primary);
+        font-weight: 600;
+        box-shadow: none !important;
+    }
+
+    .sims-accordion .accordion-button:not(.collapsed) {
+        background: var(--color-orange-50);
+        color: var(--sims-primary-text);
+    }
+
+    .ticket-card {
+        background: rgba(255, 255, 255, 0.86);
+        border: 1px solid var(--color-orange-200);
+        border-radius: var(--radius-md);
+        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ticket-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--glass-shadow-hover);
+        border-color: var(--color-orange-300);
+    }
+</style>
+
+<div class="d-flex min-vh-100">
+    <!-- Shared Student Portal Sidebar -->
+    @await Html.PartialAsync("_StudentSidebar", new SIMS.Models.ViewModels.StudentSidebarViewModel
+    {
+        ActiveMenu = "Help",
+        FullName = Model.FullName,
+        StudentCode = Model.StudentCode,
+        AvatarUrl = Model.AvatarUrl,
+        EnrolledCoursesCount = Model.EnrolledCoursesCount
+    })
+
+    <!-- Main Content Area -->
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+        <!-- Top Navbar -->
+        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <form asp-controller="Student" asp-action="Help" method="get" class="input-group d-none d-md-flex" style="width: 340px;" role="search">
+                    <input type="hidden" name="status" value="@Model.StatusFilter" />
+                    <span class="input-group-text border-end-0 rounded-start-pill ps-3 bg-white" style="border-color: var(--color-orange-200);">
+                        <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                    </span>
+                    <input type="search"
+                           name="search"
+                           value="@Model.SearchQuery"
+                           class="form-control form-control-modern border-start-0 rounded-end-pill py-2"
+                           placeholder="Search ticket codes, subjects, advisors..."
+                           aria-label="Search support tickets" />
+                </form>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <!-- Notifications Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-light border rounded-circle position-relative p-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications" title="Notifications">
+                        <i class="bi bi-bell-fill text-secondary" aria-hidden="true"></i>
+                        @if (Model.Notifications.Any(n => n.IsUnread))
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
+                                <span class="visually-hidden">Unread notifications</span>
+                            </span>
+                        }
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2" style="width: 320px; background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); border: 1px solid var(--color-orange-200) !important;">
+                        <li class="p-2 border-bottom fw-bold text-muted small" style="border-color: var(--color-orange-200) !important;">Recent Notifications</li>
+                        @if (Model.Notifications.Any())
+                        {
+                            @foreach (var note in Model.Notifications.Take(5))
+                            {
+                                <li class="p-2 rounded-3">
+                                    <div class="fw-semibold small text-dark">@note.Title</div>
+                                    <div class="text-muted small text-truncate">@note.Message</div>
+                                    <div class="mt-1 fw-medium" style="font-size: 0.7rem; color: var(--sims-primary-text);">@note.TimeAgo</div>
+                                </li>
+                            }
+                        }
+                        else
+                        {
+                            <li class="p-3 text-center text-muted small">No notifications yet.</li>
+                        }
+                    </ul>
+                </div>
+
+                <!-- Avatar Profile -->
+                <div class="d-flex align-items-center gap-2">
+                    <img src="@Model.AvatarUrl" alt="@Model.FullName profile photo" class="rounded-circle border" style="width: 40px; height: 40px; object-fit: cover; border-color: var(--color-orange-200) !important;">
+                    <div class="d-none d-sm-block text-start">
+                        <span class="fw-bold small d-block leading-tight text-dark">@Model.FullName</span>
+                        <span class="text-muted small" style="font-size: 0.75rem;">@Model.MajorProgram</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Body Container -->
+        <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Dismissible Feedback Alerts -->
+            @if (TempData["SuccessMessage"] is string successMsg)
+            {
+                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
+                     role="alert"
+                     style="background: var(--sims-success-subtle); color: var(--sims-success-text); border: 1px solid rgba(16, 185, 129, 0.3);">
+                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@successMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string errorMsg)
+            {
+                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
+                     role="alert"
+                     style="background: var(--sims-danger-subtle); color: var(--sims-danger-text); border: 1px solid rgba(239, 68, 68, 0.3);">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@errorMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close alert"></button>
+                </div>
+            }
+
+            <!-- Hero Banner & Quick Action Bar -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-8">
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm mb-3" style="border-color: var(--color-orange-200) !important;">
+                            <i class="bi bi-life-preserver" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <span class="small fw-semibold text-secondary">Student Success &amp; Academic Support</span>
+                        </div>
+                        <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
+                            Help Center &amp; <span class="gradient-text">Academic Advising</span>
+                        </h1>
+                        <p class="text-secondary mb-0" style="max-width: 62ch;">
+                            Book advising sessions with your faculty instructors, submit grade or attendance inquiries, track ticket responses, and explore SIMS academic policies.
+                        </p>
+                    </div>
+                    <div class="col-12 col-xl-4 d-flex flex-wrap justify-content-xl-end gap-2">
+                        <button type="button"
+                                id="heroNewRequestBtn"
+                                class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold"
+                                data-bs-toggle="modal"
+                                data-bs-target="#createTicketModal">
+                            <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> New Request / Book Advising
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KPI Summary Strip (4 Glass Cards) -->
+            <section class="row g-3 g-lg-4 mb-4" aria-label="Support Metrics">
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Active Requests</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                <i class="bi bi-inbox-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading" style="color: var(--sims-primary-text);">@Model.OpenTicketsCount</span>
+                            <span class="text-muted fw-semibold">open / in review</span>
+                        </div>
+                        <div class="small text-muted">@Model.TotalTicketsCount total submitted</div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Resolved Requests</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-success-subtle); color: var(--sims-success-text);">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading text-dark">@Model.ResolvedTicketsCount</span>
+                            <span class="text-muted fw-semibold">completed</span>
+                        </div>
+                        <div class="small text-muted">Answered by advisors or support</div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Faculty Advisors</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-info-subtle); color: var(--sims-info-text);">
+                                <i class="bi bi-people-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading text-dark">@Model.AdvisorsCount</span>
+                            <span class="text-muted fw-semibold">available</span>
+                        </div>
+                        <div class="small text-muted">Direct academic mentorship</div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Response SLA</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-warning-subtle); color: var(--sims-warning-text);">
+                                <i class="bi bi-lightning-charge-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading text-dark">&lt; 24h</span>
+                        </div>
+                        <div class="small text-muted">Average business-day turnaround</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Main Two-Column Workspace -->
+            <div class="row g-4 mb-4">
+                <!-- LEFT: My Advising & Support Requests -->
+                <div class="col-12 col-xl-8">
+                    <section class="glass-card p-4 h-100" aria-label="My Advising and Support Requests">
+                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                            <div>
+                                <h4 class="fw-bold font-heading m-0 text-dark">My Advising &amp; Support Requests</h4>
+                                <small class="text-muted">Track status updates and read advisor responses</small>
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <div class="segmented-control d-inline-flex flex-wrap" role="group" aria-label="Filter tickets by status">
+                                    @foreach (var st in ticketStatuses)
+                                    {
+                                        bool active = string.Equals(Model.StatusFilter, st, StringComparison.OrdinalIgnoreCase);
+                                        <a asp-controller="Student"
+                                           asp-action="Help"
+                                           asp-route-status="@st"
+                                           asp-route-search="@Model.SearchQuery"
+                                           class="btn border-0 rounded-3 px-2 py-1 fw-semibold small text-decoration-none help-filter-pill @(active ? "active-pill" : "")">
+                                            @st
+                                        </a>
+                                    }
+                                </div>
+
+                                <div class="input-group" style="width: 190px;">
+                                    <span class="input-group-text bg-white border-end-0" style="border-color: var(--color-orange-200); border-radius: var(--radius-full) 0 0 var(--radius-full);">
+                                        <i class="bi bi-search text-muted small" aria-hidden="true"></i>
+                                    </span>
+                                    <input type="search"
+                                           id="ticketLiveSearch"
+                                           value="@Model.SearchQuery"
+                                           class="form-control form-control-modern border-start-0 py-1 small"
+                                           style="border-radius: 0 var(--radius-full) var(--radius-full) 0;"
+                                           placeholder="Filter tickets..."
+                                           aria-label="Live filter tickets" />
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (Model.TotalTicketsCount == 0)
+                        {
+                            <!-- Polished Empty State -->
+                            <div class="text-center py-5">
+                                <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                                     style="width: 72px; height: 72px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                    <i class="bi bi-chat-square-heart fs-2" aria-hidden="true"></i>
+                                </div>
+                                <h5 class="fw-bold font-heading text-dark mb-2">No Advising or Support Requests Yet</h5>
+                                <p class="text-muted mx-auto mb-4" style="max-width: 46ch;">
+                                    Need help choosing electives, reviewing a grade rubric, or scheduling office hours? Submit a request to connect directly with your advisor.
+                                </p>
+                                <button type="button"
+                                        class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#createTicketModal">
+                                    <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> Submit Your First Request
+                                </button>
+                            </div>
+                        }
+                        else if (!Model.Tickets.Any())
+                        {
+                            <div class="text-center py-5">
+                                <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                                     style="width: 60px; height: 60px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                    <i class="bi bi-funnel fs-3" aria-hidden="true"></i>
+                                </div>
+                                <h6 class="fw-bold text-dark mb-1">No Matching Tickets</h6>
+                                <p class="text-muted small mb-3">Try resetting the status filter or search query.</p>
+                                <a asp-controller="Student" asp-action="Help" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-semibold">
+                                    Reset Filters
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column gap-3" id="ticketListContainer">
+                                @foreach (var ticket in Model.Tickets)
+                                {
+                                    string statusBadge = ticket.Status switch
+                                    {
+                                        "Resolved" => "badge-soft-success",
+                                        "In Review" => "badge-soft-info",
+                                        "Closed" => "bg-light text-secondary border",
+                                        _ => "badge-soft-warning"
+                                    };
+                                    string statusIcon = ticket.Status switch
+                                    {
+                                        "Resolved" => "bi-check-circle-fill",
+                                        "In Review" => "bi-hourglass-split",
+                                        "Closed" => "bi-archive-fill",
+                                        _ => "bi-circle-fill"
+                                    };
+                                    string priorityBadge = ticket.Priority switch
+                                    {
+                                        "Urgent" => "badge-soft-danger",
+                                        "High" => "badge-soft-warning",
+                                        _ => "badge-soft-primary"
+                                    };
+                                    string searchIndex = $"{ticket.TicketCode} {ticket.Subject} {ticket.Category} {ticket.TargetFacultyName} {ticket.Status}".ToLowerInvariant();
+
+                                    <article class="ticket-card p-3 p-md-4 ticket-item-row" data-search="@searchIndex">
+                                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                                    <span class="badge badge-soft-primary rounded-pill fw-bold">@ticket.TicketCode</span>
+                                                    <span class="badge bg-white border text-secondary rounded-pill small" style="border-color: var(--color-orange-200) !important;">@ticket.Category</span>
+                                                    <span class="badge @priorityBadge rounded-pill small">@ticket.Priority</span>
+                                                    <span class="badge @statusBadge rounded-pill small d-inline-flex align-items-center gap-1">
+                                                        <i class="bi @statusIcon" aria-hidden="true"></i>
+                                                        <span>@ticket.Status</span>
+                                                    </span>
+                                                </div>
+
+                                                <h6 class="fw-bold font-heading text-dark mb-1">@ticket.Subject</h6>
+
+                                                <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+                                                    <span>
+                                                        <i class="bi bi-person-badge me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@ticket.TargetFacultyName
+                                                    </span>
+                                                    <span>
+                                                        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>@ticket.CreatedAt.ToString("MMM dd, yyyy")
+                                                    </span>
+                                                    @if (!string.IsNullOrWhiteSpace(ticket.ResponseMessage))
+                                                    {
+                                                        <span class="text-success fw-semibold">
+                                                            <i class="bi bi-chat-dots-fill me-1" aria-hidden="true"></i>Response Available
+                                                        </span>
+                                                    }
+                                                </div>
+                                            </div>
+
+                                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                                <button type="button"
+                                                        class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold view-ticket-btn"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#ticketDetailModal"
+                                                        data-id="@ticket.Id"
+                                                        data-code="@ticket.TicketCode"
+                                                        data-category="@ticket.Category"
+                                                        data-priority="@ticket.Priority"
+                                                        data-status="@ticket.Status"
+                                                        data-subject="@ticket.Subject"
+                                                        data-message="@ticket.Message"
+                                                        data-faculty="@ticket.TargetFacultyName"
+                                                        data-faculty-email="@(ticket.TargetFacultyEmail ?? "")"
+                                                        data-meeting="@(ticket.PreferredMeetingDate.HasValue ? ticket.PreferredMeetingDate.Value.ToString("MMM dd, yyyy HH:mm") + " UTC" : "No meeting slot requested")"
+                                                        data-response="@(ticket.ResponseMessage ?? "")"
+                                                        data-created="@ticket.CreatedAt.ToString("MMM dd, yyyy HH:mm") UTC"
+                                                        data-can-close="@(ticket.CanClose ? "true" : "false")">
+                                                    View Details
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+
+                            <div id="ticketNoClientMatches" class="text-center py-4 d-none">
+                                <p class="text-muted small mb-2">No tickets match your search.</p>
+                                <button type="button" id="clearTicketSearchBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3">Clear Search</button>
+                            </div>
+                        }
+                    </section>
+                </div>
+
+                <!-- RIGHT: Faculty Advisors & Campus Support Desk -->
+                <div class="col-12 col-xl-4 d-flex flex-column gap-4">
+                    <!-- Faculty Advisors Card -->
+                    <section class="glass-card p-4" aria-label="Faculty Advisors">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div>
+                                <h5 class="fw-bold font-heading m-0 text-dark">Faculty Advisors</h5>
+                                <small class="text-muted">Book advising directly with faculty</small>
+                            </div>
+                            <span class="badge badge-soft-primary rounded-pill">@Model.AdvisorsCount</span>
+                        </div>
+
+                        @if (!Model.Advisors.Any())
+                        {
+                            <p class="text-muted small mb-0">No faculty advisors are currently listed.</p>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column gap-3">
+                                @foreach (var advisor in Model.Advisors)
+                                {
+                                    <div class="p-3 rounded-3 border" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                            <div class="fw-bold text-dark">@advisor.FacultyName</div>
+                                            @if (advisor.IsCurrentInstructor)
+                                            {
+                                                <span class="badge badge-soft-primary rounded-pill" style="font-size: 0.68rem;">Your Instructor</span>
+                                            }
+                                        </div>
+                                        <div class="small text-secondary mb-2">@advisor.Department</div>
+
+                                        @if (advisor.CoursesTaught.Any())
+                                        {
+                                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                                @foreach (var code in advisor.CoursesTaught.Take(4))
+                                                {
+                                                    <span class="badge bg-white border text-dark rounded-pill" style="font-size: 0.68rem; border-color: var(--color-orange-200) !important;">@code</span>
+                                                }
+                                            </div>
+                                        }
+
+                                        <div class="small text-muted mb-3 text-truncate">
+                                            <i class="bi bi-envelope me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                            <a href="mailto:@advisor.Email" class="text-decoration-none text-secondary">@advisor.Email</a>
+                                        </div>
+
+                                        <button type="button"
+                                                class="btn btn-primary-gradient btn-sm rounded-pill w-100 fw-semibold book-advisor-btn"
+                                                data-faculty-id="@advisor.FacultyId"
+                                                data-faculty-name="@advisor.FacultyName"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#createTicketModal">
+                                            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i> Book Advising
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
+
+                    <!-- Campus Support Desk Card -->
+                    <section class="glass-card p-4" aria-label="Campus Support Desk">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <i class="bi bi-building-check fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <h5 class="fw-bold font-heading m-0 text-dark">Campus Support Desk</h5>
+                        </div>
+
+                        <div class="d-flex flex-column gap-3 small">
+                            <div class="p-3 rounded-3 border bg-white" style="border-color: var(--color-orange-200) !important;">
+                                <div class="fw-bold text-dark">Office of the Registrar</div>
+                                <div class="text-muted">Mon–Fri &bull; 08:00 – 17:00</div>
+                                <a href="mailto:registrar@sims.edu.vn" class="text-decoration-none fw-semibold" style="color: var(--sims-primary-text);">registrar@sims.edu.vn</a>
+                            </div>
+                            <div class="p-3 rounded-3 border bg-white" style="border-color: var(--color-orange-200) !important;">
+                                <div class="fw-bold text-dark">Academic Advising Center</div>
+                                <div class="text-muted">Mon–Sat &bull; 08:30 – 16:30</div>
+                                <a href="mailto:advising@sims.edu.vn" class="text-decoration-none fw-semibold" style="color: var(--sims-primary-text);">advising@sims.edu.vn</a>
+                            </div>
+                            <div class="p-3 rounded-3 border bg-white" style="border-color: var(--color-orange-200) !important;">
+                                <div class="fw-bold text-dark">SIMS IT Helpdesk</div>
+                                <div class="text-muted">24/7 Portal &amp; Account Support</div>
+                                <a href="mailto:support@sims.edu.vn" class="text-decoration-none fw-semibold" style="color: var(--sims-primary-text);">support@sims.edu.vn</a>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Interactive SIMS Knowledge Base (FAQ Accordion) -->
+            <section class="glass-card p-4" aria-label="SIMS Knowledge Base FAQ">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                    <div>
+                        <h4 class="fw-bold font-heading m-0 text-dark">SIMS Knowledge Base &amp; Policies</h4>
+                        <small class="text-muted">Quick answers on grading, enrollment, attendance, and account security</small>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="d-flex flex-wrap gap-1" role="group" aria-label="Filter FAQs by category">
+                            @foreach (var cat in faqCategories)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm rounded-pill px-3 faq-cat-pill @(cat == "All" ? "active" : "")"
+                                        data-faq-cat="@cat">
+                                    @cat
+                                </button>
+                            }
+                        </div>
+
+                        <div class="input-group" style="width: 220px;">
+                            <span class="input-group-text bg-white border-end-0" style="border-color: var(--color-orange-200); border-radius: var(--radius-full) 0 0 var(--radius-full);">
+                                <i class="bi bi-search text-muted small" aria-hidden="true"></i>
+                            </span>
+                            <input type="search"
+                                   id="faqSearchInput"
+                                   class="form-control form-control-modern border-start-0 py-1 small"
+                                   style="border-radius: 0 var(--radius-full) var(--radius-full) 0;"
+                                   placeholder="Search FAQs..."
+                                   aria-label="Search frequently asked questions" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion sims-accordion" id="simsFaqAccordion">
+                    @for (int i = 0; i < Model.Faqs.Count; i++)
+                    {
+                        var faq = Model.Faqs[i];
+                        bool expanded = i == 0;
+                        string faqSearch = $"{faq.Category} {faq.Question} {faq.Answer}".ToLowerInvariant();
+
+                        <div class="accordion-item faq-item" data-faq-category="@faq.Category" data-faq-search="@faqSearch">
+                            <h2 class="accordion-header" id="heading-@faq.Id">
+                                <button class="accordion-button @(expanded ? "" : "collapsed")"
+                                        type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#collapse-@faq.Id"
+                                        aria-expanded="@(expanded ? "true" : "false")"
+                                        aria-controls="collapse-@faq.Id">
+                                    <span class="badge badge-soft-primary rounded-pill me-2 small">@faq.Category</span>
+                                    <span>@faq.Question</span>
+                                </button>
+                            </h2>
+                            <div id="collapse-@faq.Id"
+                                 class="accordion-collapse collapse @(expanded ? "show" : "")"
+                                 aria-labelledby="heading-@faq.Id"
+                                 data-bs-parent="#simsFaqAccordion">
+                                <div class="accordion-body text-secondary small lh-base">
+                                    @faq.Answer
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div id="faqNoMatches" class="text-center py-4 d-none">
+                    <p class="text-muted small mb-2">No knowledge base articles match your filter.</p>
+                    <button type="button" id="resetFaqFilterBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3">Show All FAQs</button>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- MODAL 1: CREATE ADVISING / SUPPORT REQUEST -->
+<div class="modal fade" id="createTicketModal" tabindex="-1" aria-labelledby="createTicketModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" style="background: var(--sims-surface);">
+            <div class="modal-header border-bottom p-4" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200) !important;">
+                <div>
+                    <h5 class="modal-title fw-bold font-heading text-dark mb-1" id="createTicketModalLabel">
+                        <i class="bi bi-chat-left-dots-fill me-2" style="color: var(--sims-primary);" aria-hidden="true"></i>New Advising or Support Request
+                    </h5>
+                    <p class="small text-secondary mb-0">Your request will be assigned a tracking code and routed to your selected advisor or campus support.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
+            </div>
+
+            <form asp-controller="Student" asp-action="CreateTicket" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="modal-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label for="ticketCategorySelect" class="form-label small fw-bold text-uppercase text-muted">Category</label>
+                            <select id="ticketCategorySelect" name="Category" class="form-select form-control-modern" required>
+                                <option value="Academic Advising">Academic Advising</option>
+                                <option value="Grade Inquiry">Grade Inquiry</option>
+                                <option value="Course Registration">Course Registration</option>
+                                <option value="Attendance Appeal">Attendance Appeal</option>
+                                <option value="Technical Support">Technical Support</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="ticketFacultySelect" class="form-label small fw-bold text-uppercase text-muted">Faculty Advisor (Optional)</label>
+                            <select id="ticketFacultySelect" name="TargetFacultyId" class="form-select form-control-modern">
+                                <option value="">General Support Desk</option>
+                                @foreach (var adv in Model.Advisors)
+                                {
+                                    <option value="@adv.FacultyId">@adv.FacultyName @(adv.IsCurrentInstructor ? "(Your Instructor)" : "")</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label for="ticketPrioritySelect" class="form-label small fw-bold text-uppercase text-muted">Priority</label>
+                            <select id="ticketPrioritySelect" name="Priority" class="form-select form-control-modern" required>
+                                <option value="Normal" selected>Normal</option>
+                                <option value="High">High</option>
+                                <option value="Urgent">Urgent</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="ticketMeetingInput" class="form-label small fw-bold text-uppercase text-muted">Preferred Meeting Date (Optional)</label>
+                            <input type="datetime-local"
+                                   id="ticketMeetingInput"
+                                   name="PreferredMeetingDate"
+                                   class="form-control form-control-modern" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="ticketSubjectInput" class="form-label small fw-bold text-uppercase text-muted">Subject</label>
+                        <input type="text"
+                               id="ticketSubjectInput"
+                               name="Subject"
+                               required
+                               minlength="5"
+                               maxlength="150"
+                               class="form-control form-control-modern"
+                               placeholder="Brief summary of your advising or support topic..." />
+                    </div>
+
+                    <div class="mb-1">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="ticketMessageInput" class="form-label small fw-bold text-uppercase text-muted mb-0">Message Details</label>
+                            <span id="ticketCharCounter" class="small text-muted fw-semibold">0 / 1500</span>
+                        </div>
+                        <textarea id="ticketMessageInput"
+                                  name="Message"
+                                  rows="5"
+                                  required
+                                  minlength="10"
+                                  maxlength="1500"
+                                  class="form-control form-control-modern"
+                                  placeholder="Provide course codes, dates, or specific questions so your advisor can help quickly..."></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top px-4 py-3 d-flex justify-content-end gap-2" style="border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-send-fill me-1" aria-hidden="true"></i> Submit Request
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: TICKET DETAIL & RESPONSE VIEW -->
+<div class="modal fade" id="ticketDetailModal" tabindex="-1" aria-labelledby="ticketDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" style="background: var(--sims-surface);">
+            <div class="modal-header border-bottom p-4" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200) !important;">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span id="tdCode" class="badge badge-soft-primary rounded-pill px-3 py-1 fw-bold"></span>
+                        <span id="tdCategory" class="badge bg-white border text-secondary rounded-pill px-2 py-1 small"></span>
+                        <span id="tdPriority" class="badge badge-soft-warning rounded-pill px-2 py-1 small"></span>
+                        <span id="tdStatus" class="badge badge-soft-success rounded-pill px-2 py-1 small"></span>
+                    </div>
+                    <h5 class="modal-title fw-bold font-heading text-dark mb-0" id="ticketDetailModalLabel">Request Details</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <!-- Metadata Row -->
+                <div class="row g-3 mb-4 small">
+                    <div class="col-12 col-md-4">
+                        <div class="p-3 rounded-3 border h-100" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Assigned Advisor</div>
+                            <div id="tdFaculty" class="fw-bold text-dark mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="p-3 rounded-3 border h-100" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Preferred Meeting</div>
+                            <div id="tdMeeting" class="fw-semibold text-dark mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="p-3 rounded-3 border h-100" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                            <div class="text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Submitted On</div>
+                            <div id="tdCreated" class="fw-semibold text-dark mt-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Student Message -->
+                <div class="mb-4">
+                    <div class="small text-muted text-uppercase fw-bold mb-1">Your Request Message</div>
+                    <div class="p-3 rounded-3 border bg-white small text-dark" style="border-color: var(--color-orange-200) !important; white-space: pre-line;" id="tdMessage"></div>
+                </div>
+
+                <!-- Advisor Response -->
+                <div>
+                    <div class="small text-muted text-uppercase fw-bold mb-1">Official Advisor / Support Response</div>
+                    <div id="tdResponseFilled" class="p-3 rounded-3 border d-none" style="background: var(--sims-success-subtle); color: var(--sims-success-text); border-color: rgba(16, 185, 129, 0.3) !important;">
+                        <div class="d-flex align-items-start gap-2 small">
+                            <i class="bi bi-check-circle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
+                            <div id="tdResponseText" style="white-space: pre-line;"></div>
+                        </div>
+                    </div>
+                    <div id="tdResponsePending" class="p-3 rounded-3 border small text-muted d-flex align-items-center gap-2" style="background: var(--sims-surface-muted); border-color: var(--color-orange-200) !important;">
+                        <i class="bi bi-hourglass-split" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                        <span>Awaiting advisor response. Typical turnaround is within 24 business hours.</span>
+                    </div>
+                </div>
+
+                <!-- Inline Withdraw Confirmation (Open tickets only) -->
+                <div id="tdCloseConfirmBox" class="p-3 rounded-3 border mt-4 d-none" style="background: var(--sims-danger-subtle); border-color: rgba(239, 68, 68, 0.3) !important;">
+                    <div class="small fw-semibold mb-2" style="color: var(--sims-danger-text);">
+                        Are you sure you want to withdraw and close this open request?
+                    </div>
+                    <form asp-controller="Student" asp-action="CloseTicket" method="post" class="d-flex gap-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ticketId" id="tdCloseTicketId" value="" />
+                        <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold">
+                            Confirm Close Request
+                        </button>
+                        <button type="button" id="tdCancelCloseBtn" class="btn btn-light border btn-sm rounded-pill px-3">
+                            Keep Open
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="modal-footer border-top px-4 py-3 d-flex justify-content-between" style="border-color: var(--color-orange-200) !important;">
+                <div>
+                    <button type="button" id="tdInitiateCloseBtn" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold d-none">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i> Withdraw / Close Request
+                    </button>
+                </div>
+                <button type="button" class="btn btn-primary-gradient rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. Live Character Counter in Create Ticket Modal
+            const msgInput = document.getElementById('ticketMessageInput');
+            const charCounter = document.getElementById('ticketCharCounter');
+            if (msgInput && charCounter) {
+                const updateCount = () => {
+                    charCounter.textContent = msgInput.value.length + ' / 1500';
+                };
+                msgInput.addEventListener('input', updateCount);
+                updateCount();
+            }
+
+            // 2. Book Advising Pre-selection from Faculty Advisor Cards
+            const catSelect = document.getElementById('ticketCategorySelect');
+            const facSelect = document.getElementById('ticketFacultySelect');
+            const heroNewRequestBtn = document.getElementById('heroNewRequestBtn');
+
+            document.querySelectorAll('.book-advisor-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (catSelect) catSelect.value = 'Academic Advising';
+                    if (facSelect && btn.dataset.facultyId) {
+                        facSelect.value = btn.dataset.facultyId;
+                    }
+                });
+            });
+
+            if (heroNewRequestBtn) {
+                heroNewRequestBtn.addEventListener('click', () => {
+                    if (facSelect) facSelect.value = '';
+                });
+            }
+
+            // 3. Populate Ticket Detail Modal
+            const tdCloseConfirmBox = document.getElementById('tdCloseConfirmBox');
+            const tdInitiateCloseBtn = document.getElementById('tdInitiateCloseBtn');
+            const tdCancelCloseBtn = document.getElementById('tdCancelCloseBtn');
+
+            if (tdInitiateCloseBtn && tdCloseConfirmBox) {
+                tdInitiateCloseBtn.addEventListener('click', () => {
+                    tdCloseConfirmBox.classList.remove('d-none');
+                    tdInitiateCloseBtn.classList.add('d-none');
+                });
+            }
+
+            if (tdCancelCloseBtn && tdCloseConfirmBox && tdInitiateCloseBtn) {
+                tdCancelCloseBtn.addEventListener('click', () => {
+                    tdCloseConfirmBox.classList.add('d-none');
+                    tdInitiateCloseBtn.classList.remove('d-none');
+                });
+            }
+
+            document.querySelectorAll('.view-ticket-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('tdCode').textContent = btn.dataset.code || '';
+                    document.getElementById('tdCategory').textContent = btn.dataset.category || '';
+                    document.getElementById('tdPriority').textContent = btn.dataset.priority || '';
+                    document.getElementById('tdStatus').textContent = btn.dataset.status || '';
+                    document.getElementById('ticketDetailModalLabel').textContent = btn.dataset.subject || 'Request Details';
+                    document.getElementById('tdFaculty').textContent = btn.dataset.faculty || 'General Support';
+                    document.getElementById('tdMeeting').textContent = btn.dataset.meeting || 'No meeting slot requested';
+                    document.getElementById('tdCreated').textContent = btn.dataset.created || '';
+                    document.getElementById('tdMessage').textContent = btn.dataset.message || '';
+
+                    const response = (btn.dataset.response || '').trim();
+                    const respFilled = document.getElementById('tdResponseFilled');
+                    const respPending = document.getElementById('tdResponsePending');
+                    const respText = document.getElementById('tdResponseText');
+
+                    if (response) {
+                        respText.textContent = response;
+                        respFilled.classList.remove('d-none');
+                        respPending.classList.add('d-none');
+                    } else {
+                        respFilled.classList.add('d-none');
+                        respPending.classList.remove('d-none');
+                    }
+
+                    const canClose = btn.dataset.canClose === 'true';
+                    document.getElementById('tdCloseTicketId').value = btn.dataset.id || '';
+                    tdCloseConfirmBox.classList.add('d-none');
+                    tdInitiateCloseBtn.classList.toggle('d-none', !canClose);
+                });
+            });
+
+            // 4. Live Client-Side Ticket Filter
+            const ticketLiveSearch = document.getElementById('ticketLiveSearch');
+            const ticketRows = Array.from(document.querySelectorAll('.ticket-item-row'));
+            const ticketNoMatches = document.getElementById('ticketNoClientMatches');
+            const clearTicketSearchBtn = document.getElementById('clearTicketSearchBtn');
+
+            function filterTickets() {
+                if (ticketRows.length === 0) return;
+                const q = (ticketLiveSearch?.value || '').trim().toLowerCase();
+                let visible = 0;
+
+                ticketRows.forEach(row => {
+                    const match = !q || (row.dataset.search || '').includes(q);
+                    row.classList.toggle('d-none', !match);
+                    if (match) visible++;
+                });
+
+                if (ticketNoMatches) {
+                    ticketNoMatches.classList.toggle('d-none', visible > 0);
+                }
+            }
+
+            if (ticketLiveSearch) ticketLiveSearch.addEventListener('input', filterTickets);
+            if (clearTicketSearchBtn) {
+                clearTicketSearchBtn.addEventListener('click', () => {
+                    if (ticketLiveSearch) ticketLiveSearch.value = '';
+                    filterTickets();
+                });
+            }
+
+            // 5. Interactive FAQ Category Pills + Live Search
+            const faqCatPills = Array.from(document.querySelectorAll('.faq-cat-pill'));
+            const faqItems = Array.from(document.querySelectorAll('.faq-item'));
+            const faqSearchInput = document.getElementById('faqSearchInput');
+            const faqNoMatches = document.getElementById('faqNoMatches');
+            const resetFaqFilterBtn = document.getElementById('resetFaqFilterBtn');
+
+            let activeFaqCat = 'All';
+
+            function filterFaqs() {
+                const q = (faqSearchInput?.value || '').trim().toLowerCase();
+                let visible = 0;
+
+                faqItems.forEach(item => {
+                    const cat = item.dataset.faqCategory || '';
+                    const text = item.dataset.faqSearch || '';
+                    const matchCat = activeFaqCat === 'All' || cat === activeFaqCat;
+                    const matchText = !q || text.includes(q);
+                    const show = matchCat && matchText;
+                    item.classList.toggle('d-none', !show);
+                    if (show) visible++;
+                });
+
+                if (faqNoMatches) {
+                    faqNoMatches.classList.toggle('d-none', visible > 0);
+                }
+            }
+
+            faqCatPills.forEach(pill => {
+                pill.addEventListener('click', () => {
+                    activeFaqCat = pill.dataset.faqCat || 'All';
+                    faqCatPills.forEach(p => p.classList.toggle('active', p === pill));
+                    filterFaqs();
+                });
+            });
+
+            if (faqSearchInput) faqSearchInput.addEventListener('input', filterFaqs);
+            if (resetFaqFilterBtn) {
+                resetFaqFilterBtn.addEventListener('click', () => {
+                    activeFaqCat = 'All';
+                    faqCatPills.forEach(p => p.classList.toggle('active', p.dataset.faqCat === 'All'));
+                    if (faqSearchInput) faqSearchInput.value = '';
+                    filterFaqs();
+                });
+            }
+        });
+    </script>
+}

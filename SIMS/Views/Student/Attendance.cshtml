@@ -1,0 +1,770 @@
+@model SIMS.Models.ViewModels.StudentAttendanceViewModel
+@{
+    ViewData["Title"] = "Student Portal - Attendance Log";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+
+    int attendedCount = Model.PresentCount + Model.LateCount;
+    int totalAwayCount = Model.AbsentCount + Model.ExcusedCount;
+    bool hasAlerts = Model.CoursesAtRiskCount > 0 || Model.CoursesWarningCount > 0;
+    var statuses = new[] { "All", "Present", "Late", "Excused", "Absent" };
+}
+
+<style>
+    .attendance-filter-pill {
+        color: var(--sims-text-muted);
+        background: transparent;
+        transition: all 0.2s ease;
+    }
+
+    .attendance-filter-pill:hover {
+        color: var(--sims-primary-text);
+    }
+
+    .attendance-filter-pill.active-pill {
+        background: #ffffff;
+        color: var(--sims-primary-text);
+        box-shadow: 0 2px 8px rgba(249, 115, 22, 0.14);
+    }
+
+    .mini-stat-box {
+        background: var(--color-orange-50);
+        border: 1px solid var(--color-orange-200);
+        border-radius: var(--radius-sm);
+        padding: 0.45rem 0.35rem;
+        text-align: center;
+    }
+
+    .print-only-header {
+        display: none;
+    }
+
+    @@media print {
+        @@page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
+
+        html, body, body.sims-body {
+            background: #ffffff !important;
+            background-image: none !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .portal-sidebar,
+        .offcanvas,
+        .glass-nav,
+        .no-print,
+        .footer-modern {
+            display: none !important;
+        }
+
+        .print-only-header {
+            display: flex !important;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--color-orange-500);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        main {
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+
+        .glass-card {
+            box-shadow: none !important;
+            background: #ffffff !important;
+            break-inside: avoid;
+        }
+    }
+</style>
+
+<div class="d-flex min-vh-100">
+    <!-- Shared Student Portal Sidebar -->
+    @await Html.PartialAsync("_StudentSidebar", new SIMS.Models.ViewModels.StudentSidebarViewModel
+    {
+        ActiveMenu = "Attendance",
+        FullName = Model.FullName,
+        StudentCode = Model.StudentCode,
+        AvatarUrl = Model.AvatarUrl,
+        EnrolledCoursesCount = Model.EnrolledCoursesCount
+    })
+
+    <!-- Main Content Area -->
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+        <!-- Top Navbar -->
+        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center no-print">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <form asp-controller="Student" asp-action="Attendance" method="get" class="input-group d-none d-md-flex" style="width: 340px;" role="search">
+                    @if (Model.SelectedCourseId.HasValue)
+                    {
+                        <input type="hidden" name="courseId" value="@Model.SelectedCourseId.Value" />
+                    }
+                    <input type="hidden" name="status" value="@Model.StatusFilter" />
+                    <span class="input-group-text border-end-0 rounded-start-pill ps-3 bg-white" style="border-color: var(--color-orange-200);">
+                        <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                    </span>
+                    <input type="search"
+                           name="search"
+                           value="@Model.SearchQuery"
+                           class="form-control form-control-modern border-start-0 rounded-end-pill py-2"
+                           placeholder="Search course, room, or remarks..."
+                           aria-label="Search attendance records" />
+                </form>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <!-- Notifications Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-light border rounded-circle position-relative p-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications" title="Notifications">
+                        <i class="bi bi-bell-fill text-secondary" aria-hidden="true"></i>
+                        @if (Model.Notifications.Any(n => n.IsUnread))
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
+                                <span class="visually-hidden">Unread notifications</span>
+                            </span>
+                        }
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2" style="width: 320px; background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur); border: 1px solid var(--color-orange-200) !important;">
+                        <li class="p-2 border-bottom fw-bold text-muted small" style="border-color: var(--color-orange-200) !important;">Recent Notifications</li>
+                        @if (Model.Notifications.Any())
+                        {
+                            @foreach (var note in Model.Notifications.Take(5))
+                            {
+                                <li class="p-2 rounded-3">
+                                    <div class="fw-semibold small text-dark">@note.Title</div>
+                                    <div class="text-muted small text-truncate">@note.Message</div>
+                                    <div class="mt-1 fw-medium" style="font-size: 0.7rem; color: var(--sims-primary-text);">@note.TimeAgo</div>
+                                </li>
+                            }
+                        }
+                        else
+                        {
+                            <li class="p-3 text-center text-muted small">No notifications yet.</li>
+                        }
+                    </ul>
+                </div>
+
+                <!-- Avatar Profile -->
+                <div class="d-flex align-items-center gap-2">
+                    <img src="@Model.AvatarUrl" alt="@Model.FullName profile photo" class="rounded-circle border" style="width: 40px; height: 40px; object-fit: cover; border-color: var(--color-orange-200) !important;">
+                    <div class="d-none d-sm-block text-start">
+                        <span class="fw-bold small d-block leading-tight text-dark">@Model.FullName</span>
+                        <span class="text-muted small" style="font-size: 0.75rem;">@Model.MajorProgram</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Body Container -->
+        <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Print-Only Header -->
+            <div class="print-only-header">
+                <div>
+                    <h4 class="fw-bold mb-0">SIMS — Official Student Attendance Report</h4>
+                    <div class="small text-muted">@Model.FullName (@Model.StudentCode) &bull; @Model.MajorProgram &bull; @Model.AcademicYear</div>
+                </div>
+                <div class="text-end small text-muted">
+                    <div>Overall Rate: <strong>@(Model.TotalSessionsRecorded > 0 ? $"{Model.OverallAttendanceRate:0.0}%" : "Pending")</strong></div>
+                    <div>Printed: @DateTime.Now.ToString("MMM dd, yyyy HH:mm")</div>
+                </div>
+            </div>
+
+            <!-- Hero Banner & Toolbar -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden no-print" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-7">
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm mb-3" style="border-color: var(--color-orange-200) !important;">
+                            <i class="bi bi-clipboard2-check-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <span class="small fw-semibold text-secondary">@Model.StudentCode &bull; Min @Model.MinimumRequiredRate.ToString("0")% Attendance Policy</span>
+                        </div>
+                        <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
+                            Attendance Log &amp; <span class="gradient-text">Exam Eligibility</span>
+                        </h1>
+                        <p class="text-secondary mb-0" style="max-width: 64ch;">
+                            Monitor your session-by-session attendance across all enrolled courses. Students must maintain at least <strong>80% attendance</strong> (Present, Late, and approved Excused sessions count toward standing) to remain eligible for final examinations.
+                        </p>
+                    </div>
+                    <div class="col-12 col-xl-5 d-flex flex-wrap justify-content-xl-end gap-2">
+                        <a asp-controller="Student" asp-action="ExportAttendanceCsv" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                            <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export Report (CSV)
+                        </a>
+                        <button type="button" id="printAttendanceBtn" class="btn btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary" style="border-color: var(--color-orange-200) !important;">
+                            <i class="bi bi-printer me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Print Log
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KPI Summary Strip (4 Glass Cards) -->
+            <section class="row g-3 g-lg-4 mb-4" aria-label="Attendance Summary Metrics">
+                <!-- KPI 1: Overall Attendance Rate -->
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Attendance Rate</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                <i class="bi bi-percent" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-2">
+                            <span class="display-6 fw-extrabold font-heading" style="color: var(--sims-primary-text);">
+                                @(Model.TotalSessionsRecorded > 0 ? $"{Model.OverallAttendanceRate:0.0}%" : "—")
+                            </span>
+                            <span class="badge badge-soft-primary rounded-pill small">Min 80%</span>
+                        </div>
+                        <div class="small text-muted">Based on @Model.TotalSessionsRecorded recorded @(Model.TotalSessionsRecorded == 1 ? "session" : "sessions")</div>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Sessions Attended -->
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Sessions Attended</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-success-subtle); color: var(--sims-success-text);">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-2">
+                            <span class="display-6 fw-extrabold font-heading text-dark">@attendedCount</span>
+                            <span class="text-muted fw-semibold">attended</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap small">
+                            <span class="badge badge-soft-success rounded-pill">@Model.PresentCount Present</span>
+                            <span class="badge badge-soft-warning rounded-pill">@Model.LateCount Late</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Total Absences -->
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Absences &amp; Excused</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-danger-subtle); color: var(--sims-danger-text);">
+                                <i class="bi bi-calendar-x-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-2">
+                            <span class="display-6 fw-extrabold font-heading text-dark">@totalAwayCount</span>
+                            <span class="text-muted fw-semibold">missed</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap small">
+                            <span class="badge badge-soft-danger rounded-pill">@Model.AbsentCount Absent</span>
+                            <span class="badge badge-soft-info rounded-pill">@Model.ExcusedCount Excused</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Exam Eligibility Standing -->
+                <div class="col-12 col-sm-6 col-xl-3">
+                    @{
+                        string standingIconBg = Model.CoursesAtRiskCount > 0 ? "var(--sims-danger-subtle)"
+                            : (Model.CoursesWarningCount > 0 ? "var(--sims-warning-subtle)" : "var(--sims-success-subtle)");
+                        string standingIconColor = Model.CoursesAtRiskCount > 0 ? "var(--sims-danger-text)"
+                            : (Model.CoursesWarningCount > 0 ? "var(--sims-warning-text)" : "var(--sims-success-text)");
+                        string standingBadgeClass = Model.CoursesAtRiskCount > 0 ? "badge-soft-danger"
+                            : (Model.TotalSessionsRecorded == 0 ? "badge-soft-primary" : "badge-soft-success");
+                    }
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Exam Eligibility</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: @standingIconBg; color: @standingIconColor;">
+                                <i class="bi @(Model.CoursesAtRiskCount > 0 ? "bi-exclamation-triangle-fill" : "bi-shield-check")" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="fw-extrabold font-heading fs-5 text-dark mb-2">@Model.AttendanceStanding</div>
+                        <div>
+                            @if (Model.CoursesAtRiskCount > 0)
+                            {
+                                <span class="badge badge-soft-danger rounded-pill small">@Model.CoursesAtRiskCount @(Model.CoursesAtRiskCount == 1 ? "course" : "courses") at risk</span>
+                            }
+                            else if (Model.TotalSessionsRecorded == 0)
+                            {
+                                <span class="badge @standingBadgeClass rounded-pill small">Awaiting faculty records</span>
+                            }
+                            else
+                            {
+                                <span class="badge @standingBadgeClass rounded-pill small">All courses exam-eligible</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Conditional Exam Eligibility Warning Alert -->
+            @if (hasAlerts)
+            {
+                bool isSevere = Model.CoursesAtRiskCount > 0;
+                <div class="alert rounded-4 d-flex align-items-start gap-3 shadow-sm mb-4"
+                     role="alert"
+                     style="background: @(isSevere ? "var(--sims-danger-subtle)" : "var(--sims-warning-subtle)"); color: @(isSevere ? "var(--sims-danger-text)" : "var(--sims-warning-text)"); border: 1px solid @(isSevere ? "rgba(239, 68, 68, 0.35)" : "rgba(217, 119, 6, 0.35)");">
+                    <i class="bi @(isSevere ? "bi-exclamation-octagon-fill" : "bi-exclamation-triangle-fill") fs-4 flex-shrink-0 mt-1" aria-hidden="true"></i>
+                    <div>
+                        <div class="fw-bold mb-1">
+                            @(isSevere ? "Exam Eligibility Risk Detected" : "Attendance Warning Notice")
+                        </div>
+                        <p class="mb-0 small">
+                            @if (isSevere)
+                            {
+                                <span>One or more courses have fallen below the <strong>80% attendance threshold</strong>. Please contact your course instructor or academic advisor immediately to review your exam eligibility.</span>
+                            }
+                            else
+                            {
+                                <span>You are approaching the maximum allowed absences in at least one course. Avoid further unexcused absences to keep your exam eligibility secure.</span>
+                            }
+                        </p>
+                    </div>
+                </div>
+            }
+
+            @if (Model.EnrolledCoursesCount == 0)
+            {
+                <!-- Polished Empty State (No enrolled courses) -->
+                <section class="glass-card p-5 text-center my-2">
+                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                         style="width: 76px; height: 76px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                        <i class="bi bi-clipboard2-x fs-1" aria-hidden="true"></i>
+                    </div>
+                    <h4 class="fw-bold font-heading text-dark mb-2">No Enrolled Courses Found</h4>
+                    <p class="text-muted mx-auto mb-4" style="max-width: 50ch;">
+                        Once you enroll in courses for this term, your per-course attendance rates and session logs will be tracked here automatically.
+                    </p>
+                    <a asp-controller="Student" asp-action="Courses" asp-fragment="catalog" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                        <i class="bi bi-compass-fill me-1" aria-hidden="true"></i> Browse Course Catalog
+                    </a>
+                </section>
+            }
+            else
+            {
+                <!-- Course Attendance Breakdown + Overall Doughnut Chart -->
+                <section class="row g-4 mb-4" aria-label="Course Attendance Breakdown">
+                    <!-- Course Cards Column -->
+                    <div class="col-12 col-xl-8">
+                        <div class="row g-3">
+                            @foreach (var course in Model.CourseSummaries)
+                            {
+                                string barColor = course.TotalRecordedSessions == 0
+                                    ? "var(--color-stone-300)"
+                                    : (course.AttendanceRate >= 90 ? "var(--sims-success)" : (course.AttendanceRate >= 80 ? "var(--sims-primary)" : "var(--sims-danger)"));
+
+                                string eligBadgeClass = course.EligibilityStatus switch
+                                {
+                                    "Eligible" => "badge-soft-success",
+                                    "Warning" => "badge-soft-warning",
+                                    "At Risk" => "badge-soft-danger",
+                                    _ => "badge-soft-primary"
+                                };
+
+                                string eligIcon = course.EligibilityStatus switch
+                                {
+                                    "Eligible" => "bi-check-circle-fill",
+                                    "Warning" => "bi-exclamation-triangle-fill",
+                                    "At Risk" => "bi-x-octagon-fill",
+                                    _ => "bi-hourglass-split"
+                                };
+
+                                <div class="col-12 col-md-6">
+                                    <article class="glass-card glass-card-interactive p-4 h-100 d-flex flex-column">
+                                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                                            <span class="badge badge-soft-primary rounded-pill px-3 py-1 fw-bold">@course.CourseCode</span>
+                                            <span class="badge @eligBadgeClass rounded-pill px-2 py-1 small d-inline-flex align-items-center gap-1">
+                                                <i class="bi @eligIcon" aria-hidden="true"></i>
+                                                <span>@course.EligibilityStatus</span>
+                                            </span>
+                                        </div>
+
+                                        <h6 class="fw-bold font-heading text-dark mb-1">@course.CourseName</h6>
+                                        <div class="small text-muted mb-3">
+                                            <i class="bi bi-person me-1" aria-hidden="true"></i>@course.InstructorName
+                                        </div>
+
+                                        <!-- Rate Bar -->
+                                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                                            <span class="text-muted">Attendance Rate</span>
+                                            <span class="fw-bold text-dark">
+                                                @(course.TotalRecordedSessions > 0 ? $"{course.AttendanceRate:0.0}%" : "Pending")
+                                            </span>
+                                        </div>
+                                        <div class="progress rounded-pill mb-3" style="height: 8px; background-color: var(--color-orange-100);" role="progressbar" aria-valuenow="@((int)Math.Round(course.AttendanceRate))" aria-valuemin="0" aria-valuemax="100" aria-label="@course.CourseCode attendance rate">
+                                            <div class="progress-bar rounded-pill" style="width: @(course.TotalRecordedSessions > 0 ? course.AttendanceRate.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : "0")%; background-color: @barColor;"></div>
+                                        </div>
+
+                                        <!-- Mini Counters -->
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-3">
+                                                <div class="mini-stat-box">
+                                                    <div class="fw-bold text-success">@course.PresentCount</div>
+                                                    <div class="text-muted" style="font-size: 0.68rem;">Present</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="mini-stat-box">
+                                                    <div class="fw-bold" style="color: var(--sims-warning-text);">@course.LateCount</div>
+                                                    <div class="text-muted" style="font-size: 0.68rem;">Late</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="mini-stat-box">
+                                                    <div class="fw-bold" style="color: var(--sims-info-text);">@course.ExcusedCount</div>
+                                                    <div class="text-muted" style="font-size: 0.68rem;">Excused</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="mini-stat-box">
+                                                    <div class="fw-bold text-danger">@course.AbsentCount</div>
+                                                    <div class="text-muted" style="font-size: 0.68rem;">Absent</div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Footer Metadata + Quick Filter -->
+                                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2 flex-wrap small" style="border-color: var(--color-orange-200) !important;">
+                                            <div class="text-muted">
+                                                <div>Score: <strong class="text-dark">@(course.AttendanceScore.HasValue ? $"{course.AttendanceScore.Value:0.0}/10" : "—")</strong></div>
+                                                <div>Absences left: <strong class="text-dark">@course.RemainingAllowedAbsences / @course.MaxAllowedAbsences</strong></div>
+                                            </div>
+                                            <a asp-controller="Student" asp-action="Attendance" asp-route-courseId="@course.CourseId" asp-fragment="sessionLogSection"
+                                               class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold no-print">
+                                                Filter Sessions
+                                            </a>
+                                        </div>
+                                    </article>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Overall Attendance Doughnut Chart -->
+                    <div class="col-12 col-xl-4">
+                        <div class="glass-card p-4 h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <h5 class="fw-bold font-heading m-0 text-dark">Status Breakdown</h5>
+                                    <small class="text-muted">All recorded term sessions</small>
+                                </div>
+                                <span class="badge badge-soft-primary rounded-pill px-2 py-1 small">@Model.TotalSessionsRecorded total</span>
+                            </div>
+
+                            @if (Model.TotalSessionsRecorded > 0)
+                            {
+                                <div class="position-relative my-auto py-2" style="min-height: 220px;">
+                                    <canvas id="attendanceDoughnutChart" style="max-height: 220px;" aria-label="Attendance status breakdown chart" role="img"></canvas>
+                                    <div class="position-absolute top-50 start-50 translate-middle text-center" style="pointer-events: none;">
+                                        <span class="fs-2 fw-extrabold font-heading d-block" style="color: var(--sims-primary-text);">@Model.OverallAttendanceRate.ToString("0.#")%</span>
+                                        <span class="small text-muted fw-semibold">Standing</span>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 pt-3 mt-auto border-top small text-center" style="border-color: var(--color-orange-200) !important;">
+                                    <div class="col-3">
+                                        <span class="d-inline-block rounded-circle me-1" style="width: 8px; height: 8px; background: #10B981;"></span>
+                                        <span class="text-muted d-block">Present</span>
+                                        <strong class="text-dark">@Model.PresentCount</strong>
+                                    </div>
+                                    <div class="col-3">
+                                        <span class="d-inline-block rounded-circle me-1" style="width: 8px; height: 8px; background: #F59E0B;"></span>
+                                        <span class="text-muted d-block">Late</span>
+                                        <strong class="text-dark">@Model.LateCount</strong>
+                                    </div>
+                                    <div class="col-3">
+                                        <span class="d-inline-block rounded-circle me-1" style="width: 8px; height: 8px; background: #0EA5E9;"></span>
+                                        <span class="text-muted d-block">Excused</span>
+                                        <strong class="text-dark">@Model.ExcusedCount</strong>
+                                    </div>
+                                    <div class="col-3">
+                                        <span class="d-inline-block rounded-circle me-1" style="width: 8px; height: 8px; background: #EF4444;"></span>
+                                        <span class="text-muted d-block">Absent</span>
+                                        <strong class="text-dark">@Model.AbsentCount</strong>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="my-auto text-center py-5">
+                                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                                         style="width: 56px; height: 56px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                        <i class="bi bi-pie-chart fs-4" aria-hidden="true"></i>
+                                    </div>
+                                    <h6 class="fw-bold text-dark mb-1">No Sessions Recorded Yet</h6>
+                                    <p class="text-muted small mb-0">Visual breakdown will populate once faculty marks attendance.</p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Detailed Session-by-Session Attendance Log Table -->
+                <section id="sessionLogSection" class="glass-card p-4" aria-label="Session-by-Session Attendance Log">
+                    <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
+                        <div>
+                            <h4 class="fw-bold font-heading m-0 text-dark">Session-by-Session Log</h4>
+                            <small class="text-muted">Chronological attendance records ordered by most recent class date</small>
+                        </div>
+
+                        <!-- Filter Controls (Hidden on Print) -->
+                        <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+                            <!-- Course Dropdown -->
+                            <form asp-controller="Student" asp-action="Attendance" method="get" id="courseFilterForm" class="d-inline-flex align-items-center gap-2">
+                                <input type="hidden" name="status" value="@Model.StatusFilter" />
+                                @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                                {
+                                    <input type="hidden" name="search" value="@Model.SearchQuery" />
+                                }
+                                <select name="courseId"
+                                        id="courseFilterSelect"
+                                        class="form-select form-select-sm form-control-modern py-2"
+                                        style="min-width: 190px;"
+                                        aria-label="Filter by course"
+                                        onchange="this.form.submit()">
+                                    <option value="">All Courses</option>
+                                    @foreach (var opt in Model.EnrolledCourseOptions)
+                                    {
+                                        if (Model.SelectedCourseId == opt.CourseId)
+                                        {
+                                            <option value="@opt.CourseId" selected>@opt.CourseCode — @opt.CourseName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@opt.CourseId">@opt.CourseCode — @opt.CourseName</option>
+                                        }
+                                    }
+                                </select>
+                            </form>
+
+                            <!-- Status Filter Pills -->
+                            <div class="segmented-control d-inline-flex flex-wrap" role="group" aria-label="Filter attendance by status">
+                                @foreach (var st in statuses)
+                                {
+                                    bool active = string.Equals(Model.StatusFilter, st, StringComparison.OrdinalIgnoreCase);
+                                    <a asp-controller="Student"
+                                       asp-action="Attendance"
+                                       asp-route-courseId="@Model.SelectedCourseId"
+                                       asp-route-status="@st"
+                                       asp-route-search="@Model.SearchQuery"
+                                       asp-fragment="sessionLogSection"
+                                       class="btn border-0 rounded-3 px-3 py-1 fw-semibold small text-decoration-none attendance-filter-pill @(active ? "active-pill" : "")">
+                                        @st
+                                    </a>
+                                }
+                            </div>
+
+                            <!-- Live Search Input -->
+                            <div class="input-group" style="width: 210px;">
+                                <span class="input-group-text bg-white border-end-0" style="border-color: var(--color-orange-200); border-radius: var(--radius-full) 0 0 var(--radius-full);">
+                                    <i class="bi bi-search text-muted small" aria-hidden="true"></i>
+                                </span>
+                                <input type="search"
+                                       id="attendanceLiveSearch"
+                                       value="@Model.SearchQuery"
+                                       class="form-control form-control-modern border-start-0 py-1 small"
+                                       style="border-radius: 0 var(--radius-full) var(--radius-full) 0;"
+                                       placeholder="Filter rows..."
+                                       aria-label="Live filter attendance rows" />
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (Model.TotalSessionsRecorded == 0)
+                    {
+                        <!-- Informational Empty State (Enrolled, 0 sessions recorded yet) -->
+                        <div class="text-center py-5">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                                 style="width: 68px; height: 68px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                <i class="bi bi-hourglass-split fs-2" aria-hidden="true"></i>
+                            </div>
+                            <h5 class="fw-bold font-heading text-dark mb-2">No Attendance Sessions Recorded Yet</h5>
+                            <p class="text-muted mx-auto mb-0" style="max-width: 52ch;">
+                                You are enrolled in <strong>@Model.EnrolledCoursesCount @(Model.EnrolledCoursesCount == 1 ? "course" : "courses")</strong>. Session logs will appear here automatically as soon as your instructors record class attendance.
+                            </p>
+                        </div>
+                    }
+                    else if (!Model.AttendanceLogs.Any())
+                    {
+                        <!-- Filtered Empty State -->
+                        <div class="text-center py-5">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                                 style="width: 64px; height: 64px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                <i class="bi bi-funnel fs-3" aria-hidden="true"></i>
+                            </div>
+                            <h5 class="fw-bold font-heading text-dark mb-1">No Matching Attendance Records</h5>
+                            <p class="text-muted small mb-3">Try resetting the course, status, or search filter.</p>
+                            <a asp-controller="Student" asp-action="Attendance" asp-fragment="sessionLogSection" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-semibold">
+                                Reset All Filters
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-modern align-middle mb-0" id="attendanceLogTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="text-center">Session</th>
+                                        <th scope="col">Date &amp; Time</th>
+                                        <th scope="col">Course</th>
+                                        <th scope="col" class="d-none d-md-table-cell">Room</th>
+                                        <th scope="col" class="text-center">Status</th>
+                                        <th scope="col" class="d-none d-lg-table-cell">Instructor Remarks</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var log in Model.AttendanceLogs)
+                                    {
+                                        string statusClass = log.Status switch
+                                        {
+                                            "Present" => "badge-soft-success",
+                                            "Late" => "badge-soft-warning",
+                                            "Excused" => "badge-soft-info",
+                                            "Absent" => "badge-soft-danger",
+                                            _ => "badge-soft-primary"
+                                        };
+                                        string statusIcon = log.Status switch
+                                        {
+                                            "Present" => "bi-check-circle-fill",
+                                            "Late" => "bi-clock-history",
+                                            "Excused" => "bi-file-earmark-check-fill",
+                                            "Absent" => "bi-x-circle-fill",
+                                            _ => "bi-info-circle"
+                                        };
+                                        string rowSearch = $"{log.CourseCode} {log.CourseName} {log.Room} {log.Status} {log.InstructorNote}".ToLowerInvariant();
+
+                                        <tr class="attendance-log-row" data-search="@rowSearch">
+                                            <td class="text-center">
+                                                <span class="badge bg-white border text-dark rounded-pill px-2 py-1 fw-bold" style="border-color: var(--color-orange-200) !important;">
+                                                    #@log.SessionNumber
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="fw-bold text-dark">@log.SessionDate.ToString("MMM dd, yyyy")</div>
+                                                <div class="small text-muted">
+                                                    <i class="bi bi-clock me-1" aria-hidden="true"></i>@log.TimeSlot
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                                                    <span class="badge badge-soft-primary rounded-pill fw-bold">@log.CourseCode</span>
+                                                    <span class="fw-semibold text-dark">@log.CourseName</span>
+                                                </div>
+                                                <div class="small text-muted">
+                                                    <i class="bi bi-person me-1" aria-hidden="true"></i>@log.InstructorName
+                                                </div>
+                                            </td>
+                                            <td class="d-none d-md-table-cell small text-secondary">
+                                                <i class="bi bi-geo-alt me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@log.Room
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge @statusClass rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1">
+                                                    <i class="bi @statusIcon" aria-hidden="true"></i>
+                                                    <span>@log.Status</span>
+                                                </span>
+                                            </td>
+                                            <td class="d-none d-lg-table-cell small text-secondary" style="max-width: 280px;">
+                                                @(string.IsNullOrWhiteSpace(log.InstructorNote) ? "—" : log.InstructorNote)
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="attendanceNoClientMatches" class="text-center py-4 d-none">
+                            <p class="text-muted small mb-2">No attendance records match your live filter.</p>
+                            <button type="button" id="clearAttendanceLiveSearchBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3">Clear Search</button>
+                        </div>
+                    }
+                </section>
+            }
+        </main>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. Print Button
+            const printBtn = document.getElementById('printAttendanceBtn');
+            if (printBtn) {
+                printBtn.addEventListener('click', () => window.print());
+            }
+
+            // 2. Attendance Breakdown Doughnut Chart (Chart.js v4.4.1)
+            const canvas = document.getElementById('attendanceDoughnutChart');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Present', 'Late', 'Excused', 'Absent'],
+                        datasets: [{
+                            data: [@Model.PresentCount, @Model.LateCount, @Model.ExcusedCount, @Model.AbsentCount],
+                            backgroundColor: ['#10B981', '#F59E0B', '#0EA5E9', '#EF4444'],
+                            hoverBackgroundColor: ['#059669', '#D97706', '#0284C7', '#DC2626'],
+                            borderWidth: 0,
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(28, 25, 23, 0.94)',
+                                titleFont: { family: "'Plus Jakarta Sans', sans-serif", weight: 'bold', size: 12 },
+                                bodyFont: { family: "'Inter', sans-serif", size: 12 },
+                                padding: 10,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function (context) {
+                                        return ' ' + context.label + ': ' + context.raw + ' sessions';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 3. Live Client-Side Table Filter
+            const liveInput = document.getElementById('attendanceLiveSearch');
+            const rows = Array.from(document.querySelectorAll('.attendance-log-row'));
+            const noMatchesEl = document.getElementById('attendanceNoClientMatches');
+            const clearBtn = document.getElementById('clearAttendanceLiveSearchBtn');
+
+            function filterRows() {
+                if (rows.length === 0) return;
+                const q = (liveInput?.value || '').trim().toLowerCase();
+                let visible = 0;
+
+                rows.forEach(row => {
+                    const match = !q || (row.dataset.search || '').includes(q);
+                    row.classList.toggle('d-none', !match);
+                    if (match) visible++;
+                });
+
+                if (noMatchesEl) {
+                    noMatchesEl.classList.toggle('d-none', visible > 0);
+                }
+            }
+
+            if (liveInput) {
+                liveInput.addEventListener('input', filterRows);
+            }
+            if (clearBtn) {
+                clearBtn.addEventListener('click', () => {
+                    if (liveInput) liveInput.value = '';
+                    filterRows();
+                });
+            }
+        });
+    </script>
+}

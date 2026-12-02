@@ -22,6 +22,148 @@ namespace SIMS.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("SIMS.Models.Entities.AttendanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InstructorNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Room")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("SessionDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SessionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TimeSlot")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnrollmentId", "SessionNumber");
+
+                    b.ToTable("AttendanceRecords");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888881"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666661"),
+                            InstructorNote = "Active participation in SOLID principles workshop.",
+                            RecordedAt = new DateTime(2026, 10, 5, 11, 35, 0, 0, DateTimeKind.Utc),
+                            Room = "Lab 402 - Tech Wing",
+                            SessionDate = new DateTime(2026, 10, 5, 9, 0, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 1,
+                            Status = "Present",
+                            TimeSlot = "09:00 - 11:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888882"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666661"),
+                            InstructorNote = "Completed dependency injection lab exercise on time.",
+                            RecordedAt = new DateTime(2026, 10, 7, 11, 40, 0, 0, DateTimeKind.Utc),
+                            Room = "Lab 402 - Tech Wing",
+                            SessionDate = new DateTime(2026, 10, 7, 9, 0, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 2,
+                            Status = "Present",
+                            TimeSlot = "09:00 - 11:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888883"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666661"),
+                            InstructorNote = "Arrived 10 minutes after lecture start; joined group review.",
+                            RecordedAt = new DateTime(2026, 10, 12, 11, 32, 0, 0, DateTimeKind.Utc),
+                            Room = "Lab 402 - Tech Wing",
+                            SessionDate = new DateTime(2026, 10, 12, 9, 0, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 3,
+                            Status = "Late",
+                            TimeSlot = "09:00 - 11:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888884"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666661"),
+                            InstructorNote = "Presented repository pattern architecture diagram.",
+                            RecordedAt = new DateTime(2026, 10, 14, 11, 35, 0, 0, DateTimeKind.Utc),
+                            Room = "Lab 402 - Tech Wing",
+                            SessionDate = new DateTime(2026, 10, 14, 9, 0, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 4,
+                            Status = "Present",
+                            TimeSlot = "09:00 - 11:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888885"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666662"),
+                            InstructorNote = "Cloud-native fundamentals and container orchestration overview.",
+                            RecordedAt = new DateTime(2026, 10, 6, 15, 35, 0, 0, DateTimeKind.Utc),
+                            Room = "Auditorium 2B",
+                            SessionDate = new DateTime(2026, 10, 6, 13, 30, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 1,
+                            Status = "Present",
+                            TimeSlot = "13:30 - 15:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888886"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666662"),
+                            InstructorNote = "Approved medical leave documentation submitted.",
+                            RecordedAt = new DateTime(2026, 10, 8, 15, 40, 0, 0, DateTimeKind.Utc),
+                            Room = "Auditorium 2B",
+                            SessionDate = new DateTime(2026, 10, 8, 13, 30, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 2,
+                            Status = "Excused",
+                            TimeSlot = "13:30 - 15:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888887"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666662"),
+                            InstructorNote = "Strong contribution during API gateway case study.",
+                            RecordedAt = new DateTime(2026, 10, 13, 15, 35, 0, 0, DateTimeKind.Utc),
+                            Room = "Auditorium 2B",
+                            SessionDate = new DateTime(2026, 10, 13, 13, 30, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 3,
+                            Status = "Present",
+                            TimeSlot = "13:30 - 15:30"
+                        },
+                        new
+                        {
+                            Id = new Guid("88888888-8888-8888-8888-888888888888"),
+                            EnrollmentId = new Guid("66666666-6666-6666-6666-666666666662"),
+                            InstructorNote = "Unexcused absence; please review recorded microservices seminar.",
+                            RecordedAt = new DateTime(2026, 10, 15, 15, 45, 0, 0, DateTimeKind.Utc),
+                            Room = "Auditorium 2B",
+                            SessionDate = new DateTime(2026, 10, 15, 13, 30, 0, 0, DateTimeKind.Utc),
+                            SessionNumber = 4,
+                            Status = "Absent",
+                            TimeSlot = "13:30 - 15:30"
+                        });
+                });
+
             modelBuilder.Entity("SIMS.Models.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -428,6 +570,105 @@ namespace SIMS.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SIMS.Models.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<DateTime?>("PreferredMeetingDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ResponseMessage")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("TargetFacultyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TicketCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TargetFacultyId");
+
+                    b.HasIndex("TicketCode")
+                        .IsUnique();
+
+                    b.ToTable("SupportTickets");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"),
+                            Category = "Academic Advising",
+                            CreatedAt = new DateTime(2026, 11, 5, 9, 15, 0, 0, DateTimeKind.Utc),
+                            Message = "Dear Dr. Vance, I would like to discuss selecting cloud-native electives for next semester and aligning my capstone project with microservices patterns.",
+                            PreferredMeetingDate = new DateTime(2026, 11, 8, 10, 0, 0, 0, DateTimeKind.Utc),
+                            Priority = "Normal",
+                            ResponseMessage = "Great initiative, Duc! I recommend pairing CS402 with Distributed Systems next term. Your Clean Architecture capstone proposal is approved—let's review your milestone roadmap during Thursday office hours.",
+                            Status = "Resolved",
+                            StudentId = new Guid("33333333-3333-3333-3333-333333333333"),
+                            Subject = "Senior Capstone Architecture & Elective Planning",
+                            TargetFacultyId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            TicketCode = "ADV-2026-001",
+                            UpdatedAt = new DateTime(2026, 11, 6, 14, 30, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"),
+                            Category = "Grade Inquiry",
+                            CreatedAt = new DateTime(2026, 11, 14, 8, 45, 0, 0, DateTimeKind.Utc),
+                            Message = "Could you please share additional feedback on the SOLID refactoring rubric item from our APDP301 midterm so I can strengthen the final submission?",
+                            PreferredMeetingDate = new DateTime(2026, 11, 20, 14, 0, 0, 0, DateTimeKind.Utc),
+                            Priority = "High",
+                            Status = "In Review",
+                            StudentId = new Guid("33333333-3333-3333-3333-333333333333"),
+                            Subject = "APDP301 Midterm Rubric Breakdown Clarification",
+                            TargetFacultyId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            TicketCode = "ADV-2026-002"
+                        });
+                });
+
             modelBuilder.Entity("SIMS.Models.Entities.SystemAdmin", b =>
                 {
                     b.Property<Guid>("Id")
@@ -463,6 +704,17 @@ namespace SIMS.Migrations
                             FullName = "Duc Tran (System Admin)",
                             PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOKlySru39VvENm.dVpzLdZEClj4puKeC"
                         });
+                });
+
+            modelBuilder.Entity("SIMS.Models.Entities.AttendanceRecord", b =>
+                {
+                    b.HasOne("SIMS.Models.Entities.Enrollment", "Enrollment")
+                        .WithMany("AttendanceRecords")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
                 });
 
             modelBuilder.Entity("SIMS.Models.Entities.Course", b =>
@@ -516,9 +768,32 @@ namespace SIMS.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("SIMS.Models.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("SIMS.Models.Entities.Student", "Student")
+                        .WithMany("SupportTickets")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SIMS.Models.Entities.Faculty", "TargetFaculty")
+                        .WithMany()
+                        .HasForeignKey("TargetFacultyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Student");
+
+                    b.Navigation("TargetFaculty");
+                });
+
             modelBuilder.Entity("SIMS.Models.Entities.Course", b =>
                 {
                     b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("SIMS.Models.Entities.Enrollment", b =>
+                {
+                    b.Navigation("AttendanceRecords");
                 });
 
             modelBuilder.Entity("SIMS.Models.Entities.Faculty", b =>
@@ -533,6 +808,8 @@ namespace SIMS.Migrations
                     b.Navigation("GpaHistories");
 
                     b.Navigation("Notifications");
+
+                    b.Navigation("SupportTickets");
                 });
 #pragma warning restore 612, 618
         }

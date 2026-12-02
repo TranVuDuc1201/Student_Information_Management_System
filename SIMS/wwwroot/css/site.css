@@ -1,44 +1,105 @@
 /* ===================================================================
-   SIMS - MODERN STUDENT INFORMATION MANAGEMENT SYSTEM DESIGN SYSTEM
-   Theme: Glassmorphism, Clean Minimalist, Energetic Gen-Z Aesthetics
+   SIMS - STUDENT INFORMATION MANAGEMENT SYSTEM DESIGN SYSTEM
+   Theme: Energetic Soft Orange (Warm Apricot / Coral / Sunlit Glass)
+   Complies with: WCAG AA Contrast, 3-Layer Token System, UI/UX Pro Max
    =================================================================== */
 
 :root {
-    /* Brand & Accent Colors */
-    --sims-primary: #4f46e5;
-    --sims-primary-hover: #4338ca;
-    --sims-primary-subtle: #eef2ff;
-    --sims-accent-purple: #7c3aed;
-    --sims-accent-cyan: #06b6d4;
-    --sims-accent-pink: #ec4899;
+    /* -------------------------------------------------------------
+       1. PRIMITIVE TOKENS (Raw values)
+       ------------------------------------------------------------- */
+    --color-orange-50: #FFF7ED;
+    --color-orange-100: #FFEDD5;
+    --color-orange-200: #FED7AA;
+    --color-orange-300: #FDBA74;
+    --color-orange-400: #FB923C;
+    --color-orange-500: #F97316;
+    --color-orange-600: #EA580C;
+    --color-orange-700: #C2410C;
+    --color-orange-800: #9A3412;
 
-    /* Semantic Status */
-    --sims-success: #10b981;
-    --sims-success-subtle: #d1fae5;
-    --sims-warning: #f59e0b;
-    --sims-warning-subtle: #fef3c7;
-    --sims-danger: #ef4444;
-    --sims-danger-subtle: #fee2e2;
-    --sims-info: #3b82f6;
-    --sims-info-subtle: #dbeafe;
+    --color-coral-400: #FB7185;
+    --color-coral-500: #F43F5E;
+    --color-amber-400: #FBBF24;
+    --color-amber-500: #F59E0B;
+    --color-amber-600: #D97706;
+
+    --color-emerald-500: #10B981;
+    --color-emerald-600: #059669;
+    --color-emerald-700: #047857;
+    --color-emerald-50: #ECFDF5;
+    --color-emerald-100: #D1FAE5;
+
+    --color-rose-500: #EF4444;
+    --color-rose-600: #DC2626;
+    --color-rose-50: #FFF1F2;
+    --color-rose-100: #FEE2E2;
+
+    --color-sky-500: #0EA5E9;
+    --color-sky-600: #0284C7;
+    --color-sky-50: #F0F9FF;
+    --color-sky-100: #E0F2FE;
+
+    --color-stone-900: #1C1917;
+    --color-stone-800: #292524;
+    --color-stone-700: #44403C;
+    --color-stone-600: #57534E;
+    --color-stone-400: #A8A29E;
+    --color-stone-300: #D6D3D1;
+    --color-stone-200: #E7E5E4;
+    --color-stone-100: #F5F5F4;
+    --color-stone-50: #FFFBF7;
+
+    /* -------------------------------------------------------------
+       2. SEMANTIC TOKENS (Role & Purpose Aliases)
+       ------------------------------------------------------------- */
+    --sims-primary: var(--color-orange-500);
+    --sims-primary-hover: var(--color-orange-600);
+    --sims-primary-active: var(--color-orange-700);
+    --sims-primary-text: var(--color-orange-700); /* 4.5:1 accessible on light backgrounds */
+    --sims-primary-subtle: var(--color-orange-100);
+    --sims-primary-surface: var(--color-orange-50);
+    --sims-primary-border: var(--color-orange-200);
+
+    /* Gradients */
+    --sims-gradient-accent: linear-gradient(135deg, #FF8A4C 0%, #F97316 55%, #FB7185 100%);
+    --sims-gradient-hero: linear-gradient(145deg, #9A3412 0%, #EA580C 45%, #F97316 100%);
+    --sims-gradient-soft: linear-gradient(135deg, rgba(249, 115, 22, 0.12) 0%, rgba(251, 113, 133, 0.08) 100%);
+    --sims-gradient-amber: linear-gradient(135deg, #F59E0B 0%, #F97316 100%);
+
+    /* Status Semantics */
+    --sims-success: var(--color-emerald-500);
+    --sims-success-subtle: var(--color-emerald-100);
+    --sims-success-text: #065F46;
+    --sims-warning: var(--color-amber-600);
+    --sims-warning-subtle: #FEF3C7;
+    --sims-warning-text: #92400E;
+    --sims-danger: var(--color-rose-500);
+    --sims-danger-subtle: var(--color-rose-100);
+    --sims-danger-text: #991B1B;
+    --sims-info: var(--color-sky-500);
+    --sims-info-subtle: var(--color-sky-100);
+    --sims-info-text: #0369A1;
 
     /* Neutrals & Surfaces */
-    --sims-bg: #f8fafc;
-    --sims-surface: #ffffff;
-    --sims-surface-muted: #f1f5f9;
-    --sims-text-primary: #0f172a;
-    --sims-text-secondary: #475569;
-    --sims-text-muted: #94a3b8;
-    --sims-border: #e2e8f0;
+    --sims-bg: var(--color-stone-50);
+    --sims-surface: #FFFFFF;
+    --sims-surface-muted: var(--color-orange-50);
+    --sims-text-primary: var(--color-stone-900);
+    --sims-text-secondary: var(--color-stone-800);
+    --sims-text-muted: var(--color-stone-600);
+    --sims-border: var(--color-orange-200);
+    --sims-border-subtle: rgba(254, 215, 170, 0.55);
 
-    /* Glassmorphism Variables */
-    --glass-bg: rgba(255, 255, 255, 0.78);
-    --glass-bg-darker: rgba(255, 255, 255, 0.90);
-    --glass-border: rgba(255, 255, 255, 0.85);
-    --glass-border-subtle: rgba(226, 232, 240, 0.7);
+    /* Glassmorphism Depth */
+    --glass-bg: rgba(255, 255, 255, 0.84);
+    --glass-bg-strong: rgba(255, 255, 255, 0.94);
+    --glass-border: rgba(255, 255, 255, 0.9);
+    --glass-border-warm: rgba(254, 215, 170, 0.65);
     --glass-blur: blur(16px);
-    --glass-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
-    --glass-shadow-lg: 0 20px 35px -5px rgba(79, 70, 229, 0.12), 0 10px 15px -3px rgba(15, 23, 42, 0.05);
+    --glass-shadow: 0 10px 25px -5px rgba(249, 115, 22, 0.06), 0 8px 10px -6px rgba(41, 37, 36, 0.03);
+    --glass-shadow-lg: 0 20px 35px -5px rgba(249, 115, 22, 0.16), 0 10px 15px -3px rgba(41, 37, 36, 0.05);
+    --glass-shadow-hover: 0 16px 30px -4px rgba(249, 115, 22, 0.14), 0 6px 12px -2px rgba(41, 37, 36, 0.04);
 
     /* Radii */
     --radius-sm: 8px;
@@ -52,7 +113,9 @@
     --font-body: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-/* Base resets & typography */
+/* ===================================================================
+   BASE RESETS & SUNLIT MESH BACKGROUND
+   =================================================================== */
 html {
     font-size: 14px;
     scroll-behavior: smooth;
@@ -70,10 +133,10 @@ body.sims-body {
     color: var(--sims-text-primary);
     background-color: var(--sims-bg);
     background-image: 
-        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(236, 72, 153, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.06) 0px, transparent 50%),
-        radial-gradient(at 0% 100%, rgba(124, 58, 237, 0.06) 0px, transparent 50%);
+        radial-gradient(at 0% 0%, rgba(249, 115, 22, 0.09) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(251, 113, 133, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.08) 0px, transparent 50%),
+        radial-gradient(at 0% 100%, rgba(255, 138, 76, 0.07) 0px, transparent 50%);
     background-attachment: fixed;
     min-height: 100vh;
     display: flex;
@@ -89,46 +152,109 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     letter-spacing: -0.02em;
 }
 
-/* Utilities & Gradients */
+/* Focus outline for keyboard navigation */
+:focus-visible {
+    outline: 2px solid var(--sims-primary);
+    outline-offset: 2px;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: var(--color-orange-50);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--color-orange-200);
+    border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-orange-300);
+}
+
+/* ===================================================================
+   UTILITIES & GRADIENTS
+   =================================================================== */
 .gradient-text {
-    background: linear-gradient(135deg, var(--sims-primary) 0%, var(--sims-accent-purple) 60%, var(--sims-accent-pink) 100%);
+    background: var(--sims-gradient-accent);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     display: inline-block;
 }
 
 .gradient-btn, .btn-primary-gradient {
-    background: linear-gradient(135deg, var(--sims-primary) 0%, var(--sims-accent-purple) 100%);
+    background: var(--sims-gradient-accent) !important;
     color: #ffffff !important;
-    border: none;
-    box-shadow: 0 4px 14px 0 rgba(79, 70, 229, 0.35);
-    transition: all 0.25s ease;
+    border: none !important;
+    box-shadow: 0 4px 14px 0 rgba(249, 115, 22, 0.35) !important;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-.btn-primary-gradient:hover {
+.gradient-btn:hover, .btn-primary-gradient:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px 0 rgba(79, 70, 229, 0.45);
-    background: linear-gradient(135deg, var(--sims-primary-hover) 0%, #6d28d9 100%);
+    box-shadow: 0 6px 20px 0 rgba(249, 115, 22, 0.48) !important;
+    filter: brightness(1.04);
+}
+
+.gradient-btn:active, .btn-primary-gradient:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px 0 rgba(249, 115, 22, 0.3) !important;
 }
 
 .brand-icon {
     width: 38px;
     height: 38px;
-    background: linear-gradient(135deg, var(--sims-primary) 0%, var(--sims-accent-purple) 100%);
+    background: var(--sims-gradient-accent);
     border-radius: var(--radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1.25rem;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.32);
+    color: #ffffff;
 }
 
-/* Glassmorphism Components */
+/* Bootstrap Primary Button Overrides to Orange */
+.btn-primary {
+    background-color: var(--sims-primary) !important;
+    border-color: var(--sims-primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(249, 115, 22, 0.25);
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover, .btn-primary:focus {
+    background-color: var(--sims-primary-hover) !important;
+    border-color: var(--sims-primary-hover) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+}
+
+.btn-outline-primary {
+    color: var(--sims-primary-text) !important;
+    border-color: var(--sims-primary) !important;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.btn-outline-primary:hover, .btn-outline-primary:focus {
+    background-color: var(--sims-primary) !important;
+    border-color: var(--sims-primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.25);
+}
+
+/* ===================================================================
+   GLASSMORPHISM COMPONENTS
+   =================================================================== */
 .glass-nav {
     background: var(--glass-bg) !important;
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border-bottom: 1px solid var(--glass-border-subtle) !important;
+    border-bottom: 1px solid var(--glass-border-warm) !important;
     box-shadow: var(--glass-shadow);
     transition: all 0.3s ease;
 }
@@ -137,10 +263,10 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     background: var(--glass-bg);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--glass-border);
+    border: 1px solid var(--glass-border-warm);
     border-radius: var(--radius-lg);
     box-shadow: var(--glass-shadow);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-card:hover {
@@ -148,17 +274,21 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .glass-card-interactive {
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
 }
 
 .glass-card-interactive:hover {
     transform: translateY(-4px);
-    box-shadow: var(--glass-shadow-lg);
+    box-shadow: var(--glass-shadow-hover);
+    border-color: var(--color-orange-300);
 }
 
-/* Nav Links */
+/* ===================================================================
+   NAVIGATION & CONTROLS
+   =================================================================== */
 .nav-link-custom {
-    color: var(--sims-text-secondary);
+    color: var(--sims-text-muted);
     font-weight: 500;
     padding: 0.5rem 0.85rem;
     border-radius: var(--radius-md);
@@ -166,17 +296,17 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .nav-link-custom:hover, .nav-link-custom.active {
-    color: var(--sims-primary);
-    background: rgba(79, 70, 229, 0.08);
+    color: var(--sims-primary-text);
+    background: var(--color-orange-100);
 }
 
 /* Modern Segmented Control */
 .segmented-control {
     display: flex;
-    background: var(--sims-surface-muted);
+    background: var(--color-orange-50);
     padding: 4px;
     border-radius: var(--radius-md);
-    border: 1px solid var(--sims-border);
+    border: 1px solid var(--color-orange-200);
     position: relative;
 }
 
@@ -185,37 +315,51 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     border-radius: calc(var(--radius-md) - 2px);
     font-weight: 600;
     font-size: 0.85rem;
-    color: var(--sims-text-secondary);
+    color: var(--sims-text-muted);
     padding: 8px 16px;
-    transition: all 0.2s ease;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     background: transparent;
 }
 
 .segmented-control .btn-check:checked + .btn {
     background: #ffffff;
-    color: var(--sims-primary);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    color: var(--sims-primary-text);
+    box-shadow: 0 2px 10px rgba(249, 115, 22, 0.15), 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
-/* Modern Input Controls */
-.form-control-modern {
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid var(--sims-border);
+/* Modern Input Controls with Soft Orange Focus Ring */
+.form-control-modern, .form-select.form-control-modern {
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid var(--color-orange-200);
     border-radius: var(--radius-md);
     padding: 0.75rem 1rem;
     font-size: 0.95rem;
     color: var(--sims-text-primary);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
-.form-control-modern:focus {
+.form-control-modern:focus, .form-select.form-control-modern:focus {
     background: #ffffff;
     border-color: var(--sims-primary);
-    box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
+    box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.18);
     outline: none;
 }
 
-/* Stat Cards & Badges */
+/* Form Switches with Orange Fill */
+.form-check-input:checked {
+    background-color: var(--sims-primary);
+    border-color: var(--sims-primary);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+}
+
+.form-check-input:focus {
+    border-color: var(--sims-primary);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.25);
+}
+
+/* ===================================================================
+   STAT CARDS & BADGES
+   =================================================================== */
 .stat-icon {
     width: 48px;
     height: 48px;
@@ -224,33 +368,70 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     align-items: center;
     justify-content: center;
     font-size: 1.5rem;
+    transition: transform 0.2s ease;
 }
 
+.glass-card:hover .stat-icon {
+    transform: scale(1.06);
+}
+
+/* Soft Badges */
 .badge-soft-primary {
     background-color: var(--sims-primary-subtle);
-    color: var(--sims-primary);
+    color: var(--sims-primary-text);
+    border: 1px solid var(--color-orange-200);
     font-weight: 600;
 }
 
 .badge-soft-success {
     background-color: var(--sims-success-subtle);
-    color: var(--sims-success);
+    color: var(--sims-success-text);
+    border: 1px solid rgba(16, 185, 129, 0.25);
     font-weight: 600;
 }
 
 .badge-soft-warning {
     background-color: var(--sims-warning-subtle);
-    color: #b45309;
+    color: var(--sims-warning-text);
+    border: 1px solid rgba(217, 119, 6, 0.25);
     font-weight: 600;
 }
 
 .badge-soft-danger {
     background-color: var(--sims-danger-subtle);
-    color: var(--sims-danger);
+    color: var(--sims-danger-text);
+    border: 1px solid rgba(239, 68, 68, 0.25);
     font-weight: 600;
 }
 
-/* Modern Table */
+.badge-soft-info {
+    background-color: var(--sims-info-subtle);
+    color: var(--sims-info-text);
+    border: 1px solid rgba(14, 165, 233, 0.25);
+    font-weight: 600;
+}
+
+/* Bootstrap Subtle Badges Harmonized */
+.bg-primary-subtle {
+    background-color: var(--color-orange-100) !important;
+    color: var(--sims-primary-text) !important;
+}
+
+.text-primary {
+    color: var(--sims-primary-text) !important;
+}
+
+.border-primary-subtle {
+    border-color: var(--color-orange-200) !important;
+}
+
+.progress-bar.bg-gradient-primary, .progress-bar.bg-primary {
+    background: var(--sims-gradient-accent) !important;
+}
+
+/* ===================================================================
+   MODERN DATA TABLES
+   =================================================================== */
 .table-modern {
     --bs-table-bg: transparent;
     border-collapse: separate;
@@ -258,20 +439,20 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .table-modern thead th {
-    background: rgba(241, 245, 249, 0.6);
-    color: var(--sims-text-secondary);
-    font-size: 0.8rem;
+    background: rgba(255, 247, 237, 0.85);
+    color: var(--sims-text-muted);
+    font-size: 0.78rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     font-weight: 700;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--sims-border);
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--color-orange-200);
 }
 
 .table-modern tbody td {
     padding: 1rem;
     vertical-align: middle;
-    border-bottom: 1px solid var(--sims-border);
+    border-bottom: 1px solid rgba(254, 215, 170, 0.4);
     color: var(--sims-text-primary);
 }
 
@@ -284,15 +465,17 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .table-modern tbody tr:hover {
-    background-color: rgba(79, 70, 229, 0.03);
+    background-color: rgba(249, 115, 22, 0.035);
 }
 
-/* Sidebar for Student / Faculty / Admin Portals */
+/* ===================================================================
+   PORTAL SIDEBAR & LAYOUT
+   =================================================================== */
 .portal-sidebar {
     background: var(--glass-bg);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border-right: 1px solid var(--glass-border-subtle);
+    border-right: 1px solid var(--glass-border-warm);
     min-height: calc(100vh - 65px);
     transition: width 0.3s ease;
 }
@@ -303,16 +486,35 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     gap: 0.75rem;
     padding: 0.75rem 1rem;
     border-radius: var(--radius-md);
-    color: var(--sims-text-secondary);
+    color: var(--sims-text-muted);
     text-decoration: none;
     font-weight: 500;
-    transition: all 0.2s ease;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     margin-bottom: 0.25rem;
+    position: relative;
 }
 
-.sidebar-nav-item:hover, .sidebar-nav-item.active {
-    color: var(--sims-primary);
-    background: var(--sims-primary-subtle);
+.sidebar-nav-item:hover {
+    color: var(--sims-primary-text);
+    background: var(--color-orange-50);
+}
+
+.sidebar-nav-item.active {
+    color: var(--sims-primary-text);
+    background: var(--color-orange-100);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(249, 115, 22, 0.1);
+}
+
+.sidebar-nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 15%;
+    bottom: 15%;
+    width: 3px;
+    background: var(--sims-primary);
+    border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 
 .sidebar-nav-item i {
@@ -322,6 +524,18 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 /* Footer */
 .footer-modern {
     background: var(--glass-bg);
-    border-top: 1px solid var(--glass-border-subtle);
+    border-top: 1px solid var(--glass-border-warm);
     backdrop-filter: var(--glass-blur);
+}
+
+/* ===================================================================
+   REDUCED MOTION SUPPORT (WCAG / UI-UX PRO MAX)
+   =================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

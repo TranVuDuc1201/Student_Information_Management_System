@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore;
 using SIMS.Models.Entities;
 
@@ -27,6 +27,8 @@ namespace SIMS.Data
         public DbSet<Notification> Notifications { get; set; } = null!;
         public DbSet<AuditLog> AuditLogs { get; set; } = null!;
         public DbSet<SystemAdmin> SystemAdmins { get; set; } = null!;
+        public DbSet<AttendanceRecord> AttendanceRecords { get; set; } = null!;
+        public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -95,6 +97,37 @@ namespace SIMS.Data
             {
                 entity.HasKey(a => a.Id);
                 entity.HasIndex(a => a.Email).IsUnique();
+            });
+
+            // 7. AttendanceRecord -> Enrollment Relationship (N:1 with session index)
+            modelBuilder.Entity<AttendanceRecord>(entity =>
+            {
+                entity.HasKey(a => a.Id);
+
+                entity.HasIndex(a => new { a.EnrollmentId, a.SessionNumber });
+
+                entity.HasOne(a => a.Enrollment)
+                      .WithMany(e => e.AttendanceRecords)
+                      .HasForeignKey(a => a.EnrollmentId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // 8. SupportTicket -> Student (Cascade) & TargetFaculty (SetNull) with unique TicketCode
+            modelBuilder.Entity<SupportTicket>(entity =>
+            {
+                entity.HasKey(t => t.Id);
+
+                entity.HasIndex(t => t.TicketCode).IsUnique();
+
+                entity.HasOne(t => t.Student)
+                      .WithMany(s => s.SupportTickets)
+                      .HasForeignKey(t => t.StudentId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(t => t.TargetFaculty)
+                      .WithMany()
+                      .HasForeignKey(t => t.TargetFacultyId)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
 
             // Seed Initial Data
@@ -297,6 +330,144 @@ namespace SIMS.Data
                     TargetEntity = "Database: SIMSDatabase",
                     Timestamp = new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc),
                     Severity = "Info"
+                }
+            );
+
+            // 9. Seed Attendance Records (Deterministic GUIDs & UTC timestamps)
+            modelBuilder.Entity<AttendanceRecord>().HasData(
+                // APDP301 (enroll1Id)
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888881"),
+                    EnrollmentId = enroll1Id,
+                    SessionNumber = 1,
+                    SessionDate = new DateTime(2026, 10, 5, 9, 0, 0, DateTimeKind.Utc),
+                    TimeSlot = "09:00 - 11:30",
+                    Room = "Lab 402 - Tech Wing",
+                    Status = "Present",
+                    InstructorNote = "Active participation in SOLID principles workshop.",
+                    RecordedAt = new DateTime(2026, 10, 5, 11, 35, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888882"),
+                    EnrollmentId = enroll1Id,
+                    SessionNumber = 2,
+                    SessionDate = new DateTime(2026, 10, 7, 9, 0, 0, DateTimeKind.Utc),
+                    TimeSlot = "09:00 - 11:30",
+                    Room = "Lab 402 - Tech Wing",
+                    Status = "Present",
+                    InstructorNote = "Completed dependency injection lab exercise on time.",
+                    RecordedAt = new DateTime(2026, 10, 7, 11, 40, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888883"),
+                    EnrollmentId = enroll1Id,
+                    SessionNumber = 3,
+                    SessionDate = new DateTime(2026, 10, 12, 9, 0, 0, DateTimeKind.Utc),
+                    TimeSlot = "09:00 - 11:30",
+                    Room = "Lab 402 - Tech Wing",
+                    Status = "Late",
+                    InstructorNote = "Arrived 10 minutes after lecture start; joined group review.",
+                    RecordedAt = new DateTime(2026, 10, 12, 11, 32, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888884"),
+                    EnrollmentId = enroll1Id,
+                    SessionNumber = 4,
+                    SessionDate = new DateTime(2026, 10, 14, 9, 0, 0, DateTimeKind.Utc),
+                    TimeSlot = "09:00 - 11:30",
+                    Room = "Lab 402 - Tech Wing",
+                    Status = "Present",
+                    InstructorNote = "Presented repository pattern architecture diagram.",
+                    RecordedAt = new DateTime(2026, 10, 14, 11, 35, 0, DateTimeKind.Utc)
+                },
+                // CS402 (enroll2Id)
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888885"),
+                    EnrollmentId = enroll2Id,
+                    SessionNumber = 1,
+                    SessionDate = new DateTime(2026, 10, 6, 13, 30, 0, DateTimeKind.Utc),
+                    TimeSlot = "13:30 - 15:30",
+                    Room = "Auditorium 2B",
+                    Status = "Present",
+                    InstructorNote = "Cloud-native fundamentals and container orchestration overview.",
+                    RecordedAt = new DateTime(2026, 10, 6, 15, 35, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888886"),
+                    EnrollmentId = enroll2Id,
+                    SessionNumber = 2,
+                    SessionDate = new DateTime(2026, 10, 8, 13, 30, 0, DateTimeKind.Utc),
+                    TimeSlot = "13:30 - 15:30",
+                    Room = "Auditorium 2B",
+                    Status = "Excused",
+                    InstructorNote = "Approved medical leave documentation submitted.",
+                    RecordedAt = new DateTime(2026, 10, 8, 15, 40, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888887"),
+                    EnrollmentId = enroll2Id,
+                    SessionNumber = 3,
+                    SessionDate = new DateTime(2026, 10, 13, 13, 30, 0, DateTimeKind.Utc),
+                    TimeSlot = "13:30 - 15:30",
+                    Room = "Auditorium 2B",
+                    Status = "Present",
+                    InstructorNote = "Strong contribution during API gateway case study.",
+                    RecordedAt = new DateTime(2026, 10, 13, 15, 35, 0, DateTimeKind.Utc)
+                },
+                new AttendanceRecord
+                {
+                    Id = Guid.Parse("88888888-8888-8888-8888-888888888888"),
+                    EnrollmentId = enroll2Id,
+                    SessionNumber = 4,
+                    SessionDate = new DateTime(2026, 10, 15, 13, 30, 0, DateTimeKind.Utc),
+                    TimeSlot = "13:30 - 15:30",
+                    Room = "Auditorium 2B",
+                    Status = "Absent",
+                    InstructorNote = "Unexcused absence; please review recorded microservices seminar.",
+                    RecordedAt = new DateTime(2026, 10, 15, 15, 45, 0, DateTimeKind.Utc)
+                }
+            );
+
+            // 10. Seed Support Tickets (Deterministic GUIDs & UTC timestamps)
+            modelBuilder.Entity<SupportTicket>().HasData(
+                new SupportTicket
+                {
+                    Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"),
+                    TicketCode = "ADV-2026-001",
+                    StudentId = studentId,
+                    TargetFacultyId = facultyId,
+                    Category = "Academic Advising",
+                    Subject = "Senior Capstone Architecture & Elective Planning",
+                    Message = "Dear Dr. Vance, I would like to discuss selecting cloud-native electives for next semester and aligning my capstone project with microservices patterns.",
+                    Priority = "Normal",
+                    Status = "Resolved",
+                    PreferredMeetingDate = new DateTime(2026, 11, 8, 10, 0, 0, DateTimeKind.Utc),
+                    ResponseMessage = "Great initiative, Duc! I recommend pairing CS402 with Distributed Systems next term. Your Clean Architecture capstone proposal is approved—let's review your milestone roadmap during Thursday office hours.",
+                    CreatedAt = new DateTime(2026, 11, 5, 9, 15, 0, DateTimeKind.Utc),
+                    UpdatedAt = new DateTime(2026, 11, 6, 14, 30, 0, DateTimeKind.Utc)
+                },
+                new SupportTicket
+                {
+                    Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"),
+                    TicketCode = "ADV-2026-002",
+                    StudentId = studentId,
+                    TargetFacultyId = facultyId,
+                    Category = "Grade Inquiry",
+                    Subject = "APDP301 Midterm Rubric Breakdown Clarification",
+                    Message = "Could you please share additional feedback on the SOLID refactoring rubric item from our APDP301 midterm so I can strengthen the final submission?",
+                    Priority = "High",
+                    Status = "In Review",
+                    PreferredMeetingDate = new DateTime(2026, 11, 20, 14, 0, 0, DateTimeKind.Utc),
+                    ResponseMessage = null,
+                    CreatedAt = new DateTime(2026, 11, 14, 8, 45, 0, DateTimeKind.Utc),
+                    UpdatedAt = null
                 }
             );
         }

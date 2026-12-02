@@ -98,7 +98,7 @@ namespace SIMS.Services.Implementations
 
                     if (isPasswordValid)
                     {
-                        return (true, $"Welcome Administrator, {admin.FullName}!", "Index", "Admin", "Admin", admin.FullName, admin.Email);
+                        return (true, $"Welcome Administrator, {admin.FullName}!", "Index", "Admin", "SystemAdmin", admin.FullName, admin.Email);
                     }
 
                     return (false, "Incorrect password for administrator account.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
