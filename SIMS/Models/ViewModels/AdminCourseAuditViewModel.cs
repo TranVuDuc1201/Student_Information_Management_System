@@ -1,5 +1,6 @@
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace SIMS.Models.ViewModels
@@ -25,5 +26,27 @@ namespace SIMS.Models.ViewModels
     public class UpdateCourseInputModel : CreateCourseInputModel
     {
         public Guid CourseId { get; set; }
+    }
+
+    // Member 3 - Task 3.2: Audit Logs
+    public class AdminAuditLogsViewModel
+    {
+        public string AdminName { get; set; } = string.Empty;
+
+        public string SearchQuery { get; set; } = string.Empty;
+
+        public string SelectedRole { get; set; } = "All";
+
+        public string SelectedSeverity { get; set; } = "All";
+
+        public int TotalLogs { get; set; }
+
+        public int InfoCount { get; set; }
+
+        public int WarningCount { get; set; }
+
+        public int CriticalCount { get; set; }
+
+        public List<SystemAuditLogViewModel> AuditLogs { get; set; } = new();
     }
 }

@@ -23,6 +23,12 @@ namespace SIMS.Services.Interfaces
 
         Task<bool> DeleteStudentAsync(Guid id);
 
+        // Member 3 - Audit Logs
+        Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
+            string? role = null,
+            string? severity = null,
+            string? search = null);
+
         // Member 3 - Create Course
         Task<(bool Success, string Message)> CreateCourseAsync(
             CreateCourseInputModel input,

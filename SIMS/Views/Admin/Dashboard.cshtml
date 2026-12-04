@@ -287,6 +287,14 @@
                         </div>
                         <p class="small text-muted mb-4">Immutable log of security, grading, and administrative actions.</p>
 
+                        <!-- Member 3 - Audit Logs -->
+                        <a asp-controller="Admin"
+                           asp-action="AuditLogs"
+                           class="btn btn-outline-warning w-100 mb-4">
+                            <i class="bi bi-clock-history me-2"></i>
+                            View All Audit Logs
+                        </a>
+
                         <!-- Timeline Container -->
                         <div class="timeline-container position-relative">
                             @foreach (var log in Model.AuditLogs)

@@ -13,6 +13,81 @@ namespace SIMS.Services.Mocks
 
         public Task<(bool Success, string Message)> UpdateCourseAsync(UpdateCourseInputModel input, string performedBy) => Task.FromResult((false, "Course updating is not supported in mock mode."));
 
+        public Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
+            string? role = null,
+            string? severity = null,
+            string? search = null)
+        {
+            var query = _auditLogs.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(role) &&
+                !string.Equals(role.Trim(), "All",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(a =>
+                    string.Equals(a.Role, role.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(severity) &&
+                !string.Equals(severity.Trim(), "All",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(a =>
+                    string.Equals(a.Severity, severity.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var keyword = search.Trim();
+
+                query = query.Where(a =>
+                    (a.Action ?? "").Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    (a.PerformedBy ?? "").Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    (a.TargetEntity ?? "").Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    (a.Role ?? "").Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    (a.Severity ?? "").Contains(keyword,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            var logs = query
+                .OrderByDescending(a => a.Timestamp)
+                .ToList();
+
+            var result = new AdminAuditLogsViewModel
+            {
+                AdminName = "System Administrator",
+                SearchQuery = search?.Trim() ?? string.Empty,
+                SelectedRole = string.IsNullOrWhiteSpace(role)
+                    ? "All" : role.Trim(),
+                SelectedSeverity = string.IsNullOrWhiteSpace(severity)
+                    ? "All" : severity.Trim(),
+
+                TotalLogs = logs.Count,
+
+                InfoCount = logs.Count(a =>
+                    string.Equals(a.Severity, "Info",
+                        StringComparison.OrdinalIgnoreCase)),
+
+                WarningCount = logs.Count(a =>
+                    string.Equals(a.Severity, "Warning",
+                        StringComparison.OrdinalIgnoreCase)),
+
+                CriticalCount = logs.Count(a =>
+                    string.Equals(a.Severity, "Critical",
+                        StringComparison.OrdinalIgnoreCase)),
+
+                AuditLogs = logs
+            };
+
+            return Task.FromResult(result);
+        }
+
         private static readonly List<StudentRecordItemViewModel> _students = new()
         {
             new StudentRecordItemViewModel
