@@ -13,6 +13,21 @@ namespace SIMS.Services.Mocks
 
         public Task<(bool Success, string Message)> UpdateCourseAsync(UpdateCourseInputModel input, string performedBy) => Task.FromResult((false, "Course updating is not supported in mock mode."));
 
+        public Task<AdminSettingsViewModel?> GetAdminSettingsAsync(
+            string adminEmail)
+        {
+            return Task.FromResult<AdminSettingsViewModel?>(null);
+        }
+
+        public Task<(bool Success, string Message)>
+            ChangeAdminPasswordAsync(
+                string adminEmail,
+                ChangeAdminPasswordInputModel input)
+        {
+            return Task.FromResult(
+                (false, "Password changes are not supported in mock mode."));
+        }
+
         public Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
             string? role = null,
             string? severity = null,

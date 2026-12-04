@@ -24,6 +24,13 @@ namespace SIMS.Services.Interfaces
         Task<bool> DeleteStudentAsync(Guid id);
 
         // Member 3 - Audit Logs
+        Task<AdminSettingsViewModel?> GetAdminSettingsAsync(
+            string adminEmail);
+
+        Task<(bool Success, string Message)> ChangeAdminPasswordAsync(
+            string adminEmail,
+            ChangeAdminPasswordInputModel input);
+
         Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
             string? role = null,
             string? severity = null,

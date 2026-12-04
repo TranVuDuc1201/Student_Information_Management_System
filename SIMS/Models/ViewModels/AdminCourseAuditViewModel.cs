@@ -5,6 +5,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SIMS.Models.ViewModels
 {
+    // Task 3.1 - Create Course
     public class CreateCourseInputModel
     {
         [Required(ErrorMessage = "Course code is required.")]
@@ -23,12 +24,13 @@ namespace SIMS.Models.ViewModels
         public Guid? FacultyId { get; set; }
     }
 
+    // Task 3.1 - Update Course
     public class UpdateCourseInputModel : CreateCourseInputModel
     {
         public Guid CourseId { get; set; }
     }
 
-    // Member 3 - Task 3.2: Audit Logs
+    // Task 3.2 - Audit Logs
     public class AdminAuditLogsViewModel
     {
         public string AdminName { get; set; } = string.Empty;
@@ -48,5 +50,35 @@ namespace SIMS.Models.ViewModels
         public int CriticalCount { get; set; }
 
         public List<SystemAuditLogViewModel> AuditLogs { get; set; } = new();
+    }
+
+    // Task 3.3 - Admin Change Password
+    public class ChangeAdminPasswordInputModel
+    {
+        [Required(ErrorMessage = "Current password is required.")]
+        [DataType(DataType.Password)]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "New password is required.")]
+        [MinLength(8, ErrorMessage = "New password must contain at least 8 characters.")]
+        [DataType(DataType.Password)]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your new password.")]
+        [DataType(DataType.Password)]
+        [Compare(nameof(NewPassword),
+            ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+
+    // Task 3.3 - Admin Settings
+    public class AdminSettingsViewModel
+    {
+        public string AdminName { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
+
+        public ChangeAdminPasswordInputModel PasswordInput { get; set; }
+            = new();
     }
 }
