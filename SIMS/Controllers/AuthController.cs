@@ -60,6 +60,11 @@ namespace SIMS.Controllers
                     new Claim(ClaimTypes.Role, result.Role)
                 };
 
+                if (result.Identifier.Contains('@'))
+                {
+                    claims.Add(new Claim(ClaimTypes.Email, result.Identifier));
+                }
+
                 // Ensure SystemAdmin compatibility
                 if (result.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase) || result.Role.Equals("SystemAdmin", StringComparison.OrdinalIgnoreCase))
                 {

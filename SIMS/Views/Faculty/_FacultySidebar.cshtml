@@ -1,0 +1,169 @@
+@model SIMS.Models.ViewModels.FacultySidebarViewModel
+@{
+    bool isGradebook = string.Equals(Model.ActiveMenu, "Gradebook", StringComparison.OrdinalIgnoreCase);
+    bool isCourses = string.Equals(Model.ActiveMenu, "Courses", StringComparison.OrdinalIgnoreCase);
+    bool isAttendance = string.Equals(Model.ActiveMenu, "Attendance", StringComparison.OrdinalIgnoreCase);
+    bool isRosters = string.Equals(Model.ActiveMenu, "Rosters", StringComparison.OrdinalIgnoreCase);
+    bool isAdvising = string.Equals(Model.ActiveMenu, "Advising", StringComparison.OrdinalIgnoreCase);
+    bool isSettings = string.Equals(Model.ActiveMenu, "Settings", StringComparison.OrdinalIgnoreCase);
+
+    string initials = "F";
+    if (!string.IsNullOrWhiteSpace(Model.FacultyName))
+    {
+        var parts = Model.FacultyName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        initials = parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : parts[0][0].ToString().ToUpperInvariant();
+    }
+}
+
+<!-- Desktop Sticky Sidebar -->
+<aside class="portal-sidebar d-none d-lg-flex flex-column p-3 position-sticky top-0" style="width: 280px; height: 100vh;" aria-label="Faculty Portal Navigation">
+    <!-- Brand -->
+    <a asp-controller="Faculty" asp-action="Index" class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom text-decoration-none" style="border-color: var(--color-orange-200) !important;">
+        <div class="brand-icon">
+            <i class="bi bi-person-video3 text-white fs-5" aria-hidden="true"></i>
+        </div>
+        <div>
+            <span class="fs-5 fw-bold gradient-text">SIMS</span>
+            <span class="d-block small text-muted text-uppercase fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Faculty Portal</span>
+        </div>
+    </a>
+
+    <!-- Navigation Menu -->
+    <nav class="nav flex-column gap-1 flex-grow-1" aria-label="Primary">
+        <a asp-controller="Faculty" asp-action="Index"
+           class="sidebar-nav-item @(isGradebook ? "active" : "")"
+           aria-current="@(isGradebook ? "page" : null)">
+            <i class="bi bi-table" aria-hidden="true"></i>
+            <span>Grade Book &amp; Evaluation</span>
+        </a>
+        <a asp-controller="Faculty" asp-action="Courses"
+           class="sidebar-nav-item @(isCourses ? "active" : "")"
+           aria-current="@(isCourses ? "page" : null)">
+            <i class="bi bi-collection-play-fill" aria-hidden="true"></i>
+            <span>My Assigned Courses</span>
+            <span class="badge rounded-pill badge-soft-primary ms-auto small" aria-label="@Model.AssignedCoursesCount assigned courses">@Model.AssignedCoursesCount</span>
+        </a>
+        <a asp-controller="Faculty" asp-action="Attendance"
+           class="sidebar-nav-item @(isAttendance ? "active" : "")"
+           aria-current="@(isAttendance ? "page" : null)">
+            <i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i>
+            <span>Attendance Marking</span>
+        </a>
+        <a asp-controller="Faculty" asp-action="Rosters"
+           class="sidebar-nav-item @(isRosters ? "active" : "")"
+           aria-current="@(isRosters ? "page" : null)">
+            <i class="bi bi-people-fill" aria-hidden="true"></i>
+            <span>Student Rosters</span>
+        </a>
+        <a asp-controller="Faculty" asp-action="Advising"
+           class="sidebar-nav-item @(isAdvising ? "active" : "")"
+           aria-current="@(isAdvising ? "page" : null)">
+            <i class="bi bi-chat-square-text-fill" aria-hidden="true"></i>
+            <span>Advising &amp; Requests</span>
+            @if (Model.PendingAdvisingCount > 0)
+            {
+                <span class="badge rounded-pill badge-soft-warning ms-auto small" aria-label="@Model.PendingAdvisingCount pending advising requests">@Model.PendingAdvisingCount</span>
+            }
+            else
+            {
+                <span class="badge rounded-pill badge-soft-success ms-auto small" aria-label="No pending advising requests">0</span>
+            }
+        </a>
+
+        <div class="border-top my-3" style="border-color: var(--color-orange-200) !important;"></div>
+
+        <a asp-controller="Faculty" asp-action="Settings"
+           class="sidebar-nav-item @(isSettings ? "active" : "")"
+           aria-current="@(isSettings ? "page" : null)">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Account &amp; Security</span>
+        </a>
+    </nav>
+
+    <!-- Sidebar Faculty Identity Card & Logout -->
+    <div class="glass-card p-3 d-flex align-items-center gap-3 mt-auto">
+        <div class="brand-icon rounded-circle flex-shrink-0 fw-bold" style="width: 44px; height: 44px; font-size: 0.95rem;" aria-hidden="true">
+            @initials
+        </div>
+        <div class="overflow-hidden">
+            <div class="fw-bold small text-truncate text-dark" title="@Model.FacultyName">@Model.FacultyName</div>
+            <div class="text-muted small text-truncate" style="font-size: 0.72rem;" title="@(string.IsNullOrWhiteSpace(Model.Department) ? Model.Email : Model.Department)">
+                @(string.IsNullOrWhiteSpace(Model.Department) ? Model.Email : Model.Department)
+            </div>
+        </div>
+        <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger border flex-shrink-0" title="Sign Out" aria-label="Sign Out">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+</aside>
+
+<!-- Offcanvas Mobile Sidebar -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="mobileFacultySidebar" aria-labelledby="mobileFacultySidebarLabel" style="background: var(--sims-bg);">
+    <div class="offcanvas-header border-bottom" style="border-color: var(--color-orange-200) !important;">
+        <div class="d-flex align-items-center gap-2">
+            <div class="brand-icon" style="width: 32px; height: 32px; font-size: 1rem;">
+                <i class="bi bi-person-video3 text-white" aria-hidden="true"></i>
+            </div>
+            <h5 class="offcanvas-title gradient-text fw-bold m-0" id="mobileFacultySidebarLabel">SIMS Faculty</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close navigation menu"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column">
+        <nav class="nav flex-column gap-2" aria-label="Mobile Navigation">
+            <a asp-controller="Faculty" asp-action="Index"
+               class="sidebar-nav-item @(isGradebook ? "active" : "")"
+               aria-current="@(isGradebook ? "page" : null)">
+                <i class="bi bi-table" aria-hidden="true"></i>
+                <span>Grade Book &amp; Evaluation</span>
+            </a>
+            <a asp-controller="Faculty" asp-action="Courses"
+               class="sidebar-nav-item @(isCourses ? "active" : "")"
+               aria-current="@(isCourses ? "page" : null)">
+                <i class="bi bi-collection-play-fill" aria-hidden="true"></i>
+                <span>My Assigned Courses</span>
+                <span class="badge rounded-pill badge-soft-primary ms-auto small">@Model.AssignedCoursesCount</span>
+            </a>
+            <a asp-controller="Faculty" asp-action="Attendance"
+               class="sidebar-nav-item @(isAttendance ? "active" : "")"
+               aria-current="@(isAttendance ? "page" : null)">
+                <i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i>
+                <span>Attendance Marking</span>
+            </a>
+            <a asp-controller="Faculty" asp-action="Rosters"
+               class="sidebar-nav-item @(isRosters ? "active" : "")"
+               aria-current="@(isRosters ? "page" : null)">
+                <i class="bi bi-people-fill" aria-hidden="true"></i>
+                <span>Student Rosters</span>
+            </a>
+            <a asp-controller="Faculty" asp-action="Advising"
+               class="sidebar-nav-item @(isAdvising ? "active" : "")"
+               aria-current="@(isAdvising ? "page" : null)">
+                <i class="bi bi-chat-square-text-fill" aria-hidden="true"></i>
+                <span>Advising &amp; Requests</span>
+                <span class="badge rounded-pill @(Model.PendingAdvisingCount > 0 ? "badge-soft-warning" : "badge-soft-success") ms-auto small">@Model.PendingAdvisingCount</span>
+            </a>
+            <a asp-controller="Faculty" asp-action="Settings"
+               class="sidebar-nav-item @(isSettings ? "active" : "")"
+               aria-current="@(isSettings ? "page" : null)">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                <span>Account &amp; Security</span>
+            </a>
+        </nav>
+        <div class="mt-auto pt-3 border-top" style="border-color: var(--color-orange-200) !important;">
+            <div class="d-flex align-items-center gap-2 mb-3 px-1">
+                <div class="brand-icon rounded-circle flex-shrink-0 fw-bold" style="width: 38px; height: 38px; font-size: 0.85rem;" aria-hidden="true">
+                    @initials
+                </div>
+                <div class="overflow-hidden">
+                    <div class="fw-bold small text-truncate text-dark">@Model.FacultyName</div>
+                    <div class="text-muted small text-truncate" style="font-size: 0.72rem;">@Model.Email</div>
+                </div>
+            </div>
+            <a asp-controller="Auth" asp-action="Logout" class="btn btn-outline-danger w-100 rounded-pill">
+                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Sign Out
+            </a>
+        </div>
+    </div>
+</div>

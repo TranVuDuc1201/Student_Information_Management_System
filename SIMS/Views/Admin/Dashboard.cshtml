@@ -28,13 +28,15 @@
                 <span>Student Management</span>
                 <span class="badge rounded-pill badge-soft-primary ms-auto">@Model.TotalStudents</span>
             </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-person-workspace"></i>
-                <span>Faculty & Instructors</span>
+            <a href="#facultyRegistry" class="sidebar-nav-item">
+                <i class="bi bi-person-workspace" aria-hidden="true"></i>
+                <span>Faculty &amp; Instructors</span>
+                <span class="badge rounded-pill badge-soft-info ms-auto">@Model.TotalFaculty</span>
             </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-book-half"></i>
-                <span>Curriculum & Courses</span>
+            <a href="#courseAssignments" class="sidebar-nav-item">
+                <i class="bi bi-book-half" aria-hidden="true"></i>
+                <span>Curriculum &amp; Courses</span>
+                <span class="badge rounded-pill badge-soft-warning ms-auto">@Model.ActiveCourses</span>
             </a>
             <a href="#auditLogsSection" class="sidebar-nav-item">
                 <i class="bi bi-clock-history"></i>
@@ -81,8 +83,11 @@
                         <li><a class="dropdown-item active" style="background-color: var(--sims-primary); color: #fff;" asp-controller="Admin" asp-action="Index">Admin View</a></li>
                     </ul>
                 </div>
-                <button class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addStudentModal">
-                    <i class="bi bi-person-plus-fill me-1"></i> Add Student
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+                    <i class="bi bi-person-video3 me-1" aria-hidden="true"></i> Add Faculty
+                </button>
+                <button type="button" class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+                    <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i> Add Student
                 </button>
             </div>
         </header>
@@ -307,6 +312,141 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Faculty & Course Assignment Management Row -->
+            <div class="row g-4 mt-1">
+                <!-- Faculty Directory -->
+                <div class="col-12 col-xl-6" id="facultyRegistry">
+                    <div class="glass-card p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <div>
+                                <h5 class="fw-bold font-heading m-0 text-dark">Faculty Directory</h5>
+                                <small class="text-muted">Instructors can log in via Academic (Student / Faculty)</small>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> New Faculty
+                            </button>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-modern align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Instructor</th>
+                                        <th>Department</th>
+                                        <th class="text-end">Assigned Courses</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (!Model.Faculties.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="3" class="text-center py-4 text-muted">
+                                                No faculty accounts registered yet.
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var fac in Model.Faculties)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="brand-icon rounded-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">
+                                                        <i class="bi bi-person-badge-fill text-white" aria-hidden="true"></i>
+                                                    </div>
+                                                    <div>
+                                                        <span class="fw-bold d-block text-dark">@fac.FacultyName</span>
+                                                        <span class="small text-muted">@fac.Email</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="small text-secondary">@fac.Department</td>
+                                            <td class="text-end">
+                                                @if (fac.AssignedCourseCodes.Any())
+                                                {
+                                                    <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                                        @foreach (var code in fac.AssignedCourseCodes)
+                                                        {
+                                                            <span class="badge badge-soft-primary rounded-pill px-2 py-1">@code</span>
+                                                        }
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge badge-soft-warning rounded-pill px-2 py-1">No courses</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Course-to-Faculty Assignment -->
+                <div class="col-12 col-xl-6" id="courseAssignments">
+                    <div class="glass-card p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <h5 class="fw-bold font-heading m-0 text-dark">Course Instructor Assignments</h5>
+                                <small class="text-muted">Assign or reassign courses to any registered faculty member</small>
+                            </div>
+                            <span class="badge badge-soft-warning rounded-pill px-3 py-1">@Model.Courses.Count Courses</span>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-modern align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Course</th>
+                                        <th class="text-center">Enrolled</th>
+                                        <th>Assigned Instructor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (!Model.Courses.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="3" class="text-center py-4 text-muted">
+                                                No courses available in the catalog.
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var course in Model.Courses)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <span class="fw-bold d-block text-dark">@course.CourseCode</span>
+                                                <span class="small text-muted">@course.CourseName (@course.Credits Cr)</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge badge-soft-info rounded-pill px-2 py-1">@course.EnrolledCount</span>
+                                            </td>
+                                            <td>
+                                                <form asp-controller="Admin" asp-action="AssignCourse" method="post" class="d-flex align-items-center gap-2">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="CourseId" value="@course.CourseId" />
+                                                    <select name="FacultyId" class="form-select form-select-sm form-control-modern" aria-label="Assign instructor for @course.CourseCode">
+                                                        <option value="">-- Unassigned --</option>
+                                                        @foreach (var fac in Model.Faculties)
+                                                        {
+                                                            <option value="@fac.FacultyId" selected="@(course.FacultyId == fac.FacultyId)">@fac.FacultyName</option>
+                                                        }
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold flex-shrink-0">
+                                                        Assign
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 </div>
@@ -365,6 +505,72 @@
                 <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
                     <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">Register Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Faculty -->
+<div class="modal fade" id="addFacultyModal" tabindex="-1" aria-labelledby="addFacultyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden" style="border: 1px solid var(--color-orange-200) !important;">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="brand-icon rounded-circle">
+                        <i class="bi bi-person-video3 text-white" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark" id="addFacultyModalLabel">Register New Faculty</h5>
+                        <small class="text-muted">Creates an Academic instructor account with BCrypt-secured login</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="CreateFaculty" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-4 bg-white">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="NewFaculty.FacultyName" class="form-label small fw-bold text-muted text-uppercase">Full Name &amp; Title</label>
+                            <input asp-for="NewFaculty.FacultyName" class="form-control form-control-modern" placeholder="e.g. Dr. Sarah Jenkins" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="NewFaculty.Email" class="form-label small fw-bold text-muted text-uppercase">Institutional Email</label>
+                            <input asp-for="NewFaculty.Email" type="email" class="form-control form-control-modern" placeholder="e.g. jenkinss@fpt.edu.vn" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="NewFaculty.Department" class="form-label small fw-bold text-muted text-uppercase">Academic Department</label>
+                            <input asp-for="NewFaculty.Department" class="form-control form-control-modern" placeholder="e.g. Department of Software Engineering & Architecture" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="NewFaculty.Password" class="form-label small fw-bold text-muted text-uppercase">Initial Password</label>
+                            <input asp-for="NewFaculty.Password" type="password" minlength="6" class="form-control form-control-modern" placeholder="Minimum 6 characters" required />
+                            <div class="form-text small">Faculty signs in via <strong>Academic (Student / Faculty)</strong> using this email and password.</div>
+                        </div>
+                        @if (Model.Courses.Any())
+                        {
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-muted text-uppercase">Assign Initial Courses (Optional)</label>
+                                <div class="border rounded-3 p-2" style="max-height: 150px; overflow-y: auto; border-color: var(--color-orange-200) !important; background: var(--color-orange-50);">
+                                    @foreach (var c in Model.Courses)
+                                    {
+                                        <div class="form-check py-1">
+                                            <input class="form-check-input" type="checkbox" name="NewFaculty.AssignedCourseIds" value="@c.CourseId" id="assignCourse_@c.CourseId" />
+                                            <label class="form-check-label small text-dark" for="assignCourse_@c.CourseId">
+                                                <strong>@c.CourseCode</strong> — @c.CourseName
+                                                <span class="text-muted">(Currently: @c.AssignedFacultyName)</span>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">Create Faculty Account</button>
                 </div>
             </form>
         </div>
