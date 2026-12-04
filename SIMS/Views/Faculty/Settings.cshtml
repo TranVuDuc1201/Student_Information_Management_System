@@ -1,0 +1,641 @@
+@model SIMS.Models.ViewModels.FacultyAccountSettingsViewModel
+@{
+    ViewData["Title"] = "Faculty Portal - Account & Security";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+
+    string activeTab = string.IsNullOrWhiteSpace(Model.ActiveTab) ? "profile" : Model.ActiveTab.ToLowerInvariant();
+}
+
+<style>
+    .settings-tab-btn {
+        color: var(--sims-text-muted);
+        background: transparent;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .settings-tab-btn:hover {
+        color: var(--sims-primary-text);
+    }
+
+    .settings-tab-btn.active-tab {
+        background: #ffffff;
+        color: var(--sims-primary-text);
+        box-shadow: 0 2px 10px rgba(249, 115, 22, 0.15), 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .monogram-badge {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: var(--sims-gradient-accent);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-heading);
+        font-weight: 800;
+        font-size: 1.5rem;
+        letter-spacing: 0.03em;
+        box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28);
+        border: 3px solid #ffffff;
+        flex-shrink: 0;
+    }
+
+    .locked-field-box {
+        background: var(--color-orange-50);
+        border: 1px solid var(--color-orange-200);
+        border-radius: var(--radius-md);
+        padding: 0.75rem 1rem;
+    }
+
+    .req-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.82rem;
+        color: var(--sims-text-muted);
+        transition: color 0.18s ease;
+    }
+
+    .req-item.met {
+        color: var(--sims-success-text);
+        font-weight: 600;
+    }
+
+    .timeline-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        margin-top: 0.45rem;
+    }
+</style>
+
+<div class="d-flex min-vh-100">
+    <!-- Shared Faculty Portal Sidebar -->
+    @await Html.PartialAsync("_FacultySidebar", new SIMS.Models.ViewModels.FacultySidebarViewModel
+    {
+        ActiveMenu = "Settings",
+        FacultyName = Model.FacultyName,
+        Email = Model.Email,
+        Department = Model.Department,
+        AssignedCoursesCount = Model.AssignedCoursesCount,
+        PendingAdvisingCount = Model.PendingAdvisingCount
+    })
+
+    <!-- Main Workspace Area -->
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+        <!-- Top Toolbar -->
+        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultySidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-lock-fill d-none d-md-inline" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                    <div>
+                        <h5 class="fw-bold m-0 font-heading text-dark">Account &amp; Security</h5>
+                        <span class="small text-muted d-none d-sm-inline">@Model.Department</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border" style="border-color: var(--color-orange-200) !important;">
+                    <i class="bi bi-person-badge-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                    <span class="small fw-semibold text-dark">@Model.FacultyName</span>
+                </div>
+                <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                </a>
+            </div>
+        </header>
+
+        <!-- Page Body -->
+        <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Dismissible Feedback Alerts -->
+            @if (TempData["SuccessMessage"] is string successMsg)
+            {
+                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
+                     role="alert"
+                     style="background: var(--sims-success-subtle); color: var(--sims-success-text); border: 1px solid rgba(16, 185, 129, 0.3);">
+                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@successMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Dismiss success alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string errorMsg)
+            {
+                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
+                     role="alert"
+                     style="background: var(--sims-danger-subtle); color: var(--sims-danger-text); border: 1px solid rgba(239, 68, 68, 0.3);">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@errorMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Dismiss error alert"></button>
+                </div>
+            }
+
+            <!-- Hero Identity Banner -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-8">
+                        <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+                            <div class="monogram-badge" aria-hidden="true">@Model.Initials</div>
+                            <div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <span class="badge badge-soft-success rounded-pill px-3 py-1">
+                                        <i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i> Active Faculty
+                                    </span>
+                                    <span class="badge bg-white text-secondary border rounded-pill px-3 py-1" style="border-color: var(--color-orange-200) !important;">
+                                        <i class="bi bi-building-fill me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> @Model.Department
+                                    </span>
+                                </div>
+                                <h1 class="fw-extrabold h2 font-heading mb-1 text-dark">@Model.FacultyName</h1>
+                                <div class="text-secondary small">
+                                    <i class="bi bi-envelope-fill me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@Model.Email
+                                    &nbsp;&bull;&nbsp;
+                                    <strong>@Model.AssignedCoursesCount</strong> Courses &bull; <strong>@Model.TotalActiveStudentsCount</strong> Enrolled Students
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-xl-4 d-flex flex-wrap justify-content-xl-end gap-2">
+                        <a asp-controller="Faculty" asp-action="ExportAccountData"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                            <i class="bi bi-filetype-json me-1" aria-hidden="true"></i> Export Data (.JSON)
+                        </a>
+                        <a asp-controller="Auth" asp-action="Logout"
+                           class="btn btn-light border rounded-pill px-3 py-2 fw-semibold text-danger"
+                           style="border-color: var(--color-rose-100) !important;">
+                            <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Sign Out
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Segmented Tab Navigation -->
+            <div class="mb-4">
+                <div class="d-inline-flex flex-wrap gap-1 p-1 rounded-pill border" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;" role="tablist" aria-label="Account Settings Sections">
+                    <button type="button"
+                            class="btn btn-sm rounded-pill px-4 py-2 fw-semibold border-0 settings-tab-btn @(activeTab == "profile" ? "active-tab" : "")"
+                            data-tab-target="profile"
+                            role="tab"
+                            aria-selected="@(activeTab == "profile" ? "true" : "false")">
+                        <i class="bi bi-person-vcard-fill me-1" aria-hidden="true"></i> Profile &amp; Credentials
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm rounded-pill px-4 py-2 fw-semibold border-0 settings-tab-btn @(activeTab == "security" ? "active-tab" : "")"
+                            data-tab-target="security"
+                            role="tab"
+                            aria-selected="@(activeTab == "security" ? "true" : "false")">
+                        <i class="bi bi-shield-lock-fill me-1" aria-hidden="true"></i> Security &amp; Password
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm rounded-pill px-4 py-2 fw-semibold border-0 settings-tab-btn @(activeTab == "activity" ? "active-tab" : "")"
+                            data-tab-target="activity"
+                            role="tab"
+                            aria-selected="@(activeTab == "activity" ? "true" : "false")">
+                        <i class="bi bi-clock-history me-1" aria-hidden="true"></i> Activity &amp; Privacy
+                        <span class="badge badge-soft-primary rounded-pill ms-1">@Model.RecentSecurityLogs.Count</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 1: Profile & Credentials -->
+            <section id="tab-profile" class="settings-tab-pane @(activeTab == "profile" ? "" : "d-none")" role="tabpanel">
+                <div class="row g-4">
+                    <!-- Editable Personal Contact Information -->
+                    <div class="col-12 col-lg-7">
+                        <div class="glass-card p-4 h-100">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i class="bi bi-pencil-square fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                <h5 class="fw-bold font-heading m-0 text-dark">Personal Contact Information</h5>
+                            </div>
+                            <p class="small text-muted mb-4">
+                                Updating your name or institutional email immediately refreshes your authenticated SIMS session.
+                            </p>
+
+                            <form asp-controller="Faculty" asp-action="UpdateProfile" method="post">
+                                @Html.AntiForgeryToken()
+
+                                <div class="mb-3">
+                                    <label for="FacultyName" class="form-label small fw-bold text-muted text-uppercase">Full Name &amp; Academic Title</label>
+                                    <input type="text"
+                                           id="FacultyName"
+                                           name="FacultyName"
+                                           value="@Model.ProfileInput.FacultyName"
+                                           minlength="2"
+                                           maxlength="100"
+                                           class="form-control form-control-modern"
+                                           placeholder="e.g. Dr. Michael Vance"
+                                           required />
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="Email" class="form-label small fw-bold text-muted text-uppercase">Institutional Email Address</label>
+                                    <input type="email"
+                                           id="Email"
+                                           name="Email"
+                                           value="@Model.ProfileInput.Email"
+                                           maxlength="100"
+                                           class="form-control form-control-modern"
+                                           placeholder="e.g. faculty@fpt.edu.vn"
+                                           required />
+                                    <div class="form-text small">
+                                        <i class="bi bi-info-circle me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                        This email is used to sign in under <strong>Academic (Student / Faculty)</strong> and must be unique across SIMS.
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-bold">
+                                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Save Profile Changes
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Read-Only Institutional Faculty Record -->
+                    <div class="col-12 col-lg-5">
+                        <div class="glass-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-lock-fill fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                    <h5 class="fw-bold font-heading m-0 text-dark">Institutional Faculty Record</h5>
+                                </div>
+                                <span class="badge badge-soft-warning rounded-pill px-2 py-1 small">Admin Managed</span>
+                            </div>
+
+                            <div class="d-flex flex-column gap-3 mb-4">
+                                <div class="locked-field-box">
+                                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Faculty Identifier</div>
+                                    <div class="fw-bold text-dark small font-monospace">@Model.FacultyId.ToString().ToUpperInvariant()[..8]</div>
+                                </div>
+
+                                <div class="locked-field-box">
+                                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Assigned Department</div>
+                                    <div class="fw-bold text-dark small">@Model.Department</div>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <div class="locked-field-box text-center">
+                                            <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Courses</div>
+                                            <div class="fw-extrabold fs-5" style="color: var(--sims-primary-text);">@Model.AssignedCoursesCount</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="locked-field-box text-center">
+                                            <div class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Active Students</div>
+                                            <div class="fw-extrabold fs-5 text-dark">@Model.TotalActiveStudentsCount</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="locked-field-box d-flex justify-content-between align-items-center">
+                                    <span class="small text-muted text-uppercase fw-bold" style="font-size: 0.68rem;">Account Status</span>
+                                    <span class="badge badge-soft-success rounded-pill px-3 py-1">Active Faculty</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="small fw-bold text-muted text-uppercase mb-2">Assigned Course Load</div>
+                                @if (Model.AssignedCourseSummaries.Any())
+                                {
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (var c in Model.AssignedCourseSummaries)
+                                        {
+                                            <a asp-controller="Faculty" asp-action="Index" asp-route-courseId="@c.CourseId"
+                                               class="badge badge-soft-primary rounded-pill px-3 py-2 text-decoration-none"
+                                               title="@c.CourseName (@c.EnrolledCount students)">
+                                                @c.CourseCode &bull; @c.EnrolledCount std
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="small text-muted">No courses assigned by System Administration yet.</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: Security & Password -->
+            <section id="tab-security" class="settings-tab-pane @(activeTab == "security" ? "" : "d-none")" role="tabpanel">
+                <div class="row g-4">
+                    <!-- Change Password Form -->
+                    <div class="col-12 col-lg-7">
+                        <div class="glass-card p-4 h-100">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i class="bi bi-key-fill fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                <h5 class="fw-bold font-heading m-0 text-dark">Change Account Password</h5>
+                            </div>
+                            <p class="small text-muted mb-4">
+                                Choose a strong password with at least 8 characters including letters and numbers.
+                            </p>
+
+                            <form asp-controller="Faculty" asp-action="ChangePassword" method="post">
+                                @Html.AntiForgeryToken()
+
+                                <div class="mb-3">
+                                    <label for="CurrentPassword" class="form-label small fw-bold text-muted text-uppercase">Current Password</label>
+                                    <div class="input-group">
+                                        <input type="password" id="CurrentPassword" name="CurrentPassword" class="form-control form-control-modern" required autocomplete="current-password" />
+                                        <button type="button" class="btn btn-light border btn-toggle-pw" data-target="CurrentPassword" aria-label="Toggle current password visibility">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="NewPassword" class="form-label small fw-bold text-muted text-uppercase">New Password</label>
+                                    <div class="input-group">
+                                        <input type="password" id="NewPassword" name="NewPassword" minlength="8" maxlength="100" class="form-control form-control-modern" required autocomplete="new-password" />
+                                        <button type="button" class="btn btn-light border btn-toggle-pw" data-target="NewPassword" aria-label="Toggle new password visibility">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                    <!-- Live Password Strength Meter -->
+                                    <div class="mt-2">
+                                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                                            <span class="text-muted">Password Strength</span>
+                                            <strong id="pwStrengthLabel" class="text-muted">Not entered</strong>
+                                        </div>
+                                        <div class="progress rounded-pill" style="height: 6px; background: var(--color-orange-100);">
+                                            <div id="pwStrengthBar" class="progress-bar" style="width: 0%; transition: width 0.2s ease;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="ConfirmNewPassword" class="form-label small fw-bold text-muted text-uppercase">Confirm New Password</label>
+                                    <div class="input-group">
+                                        <input type="password" id="ConfirmNewPassword" name="ConfirmNewPassword" minlength="8" maxlength="100" class="form-control form-control-modern" required autocomplete="new-password" />
+                                        <button type="button" class="btn btn-light border btn-toggle-pw" data-target="ConfirmNewPassword" aria-label="Toggle confirm password visibility">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Live Password Checklist -->
+                                <div class="p-3 rounded-4 mb-4 border" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <div class="req-item" id="reqLen"><i class="bi bi-circle" aria-hidden="true"></i> At least 8 characters</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="req-item" id="reqLetter"><i class="bi bi-circle" aria-hidden="true"></i> Contains a letter</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="req-item" id="reqDigit"><i class="bi bi-circle" aria-hidden="true"></i> Contains a number</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="req-item" id="reqMatch"><i class="bi bi-circle" aria-hidden="true"></i> Passwords match</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-bold">
+                                    <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Update Password
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Session Protection Card -->
+                    <div class="col-12 col-lg-5">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 mb-3">
+                                    <i class="bi bi-shield-fill-check fs-5 text-success" aria-hidden="true"></i>
+                                    <h5 class="fw-bold font-heading m-0 text-dark">Session Protection Posture</h5>
+                                </div>
+                                <p class="small text-muted mb-4">
+                                    Your Faculty Portal session is hardened with institutional security controls.
+                                </p>
+
+                                <div class="d-flex flex-column gap-3 mb-4">
+                                    <div class="p-3 rounded-4 border bg-white d-flex align-items-center gap-3">
+                                        <div class="stat-icon badge-soft-success" style="width: 38px; height: 38px; font-size: 1rem;">
+                                            <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold small text-dark">BCrypt Work-Factor 11</div>
+                                            <div class="small text-muted">Salted adaptive password hashing</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3 rounded-4 border bg-white d-flex align-items-center gap-3">
+                                        <div class="stat-icon badge-soft-primary" style="width: 38px; height: 38px; font-size: 1rem;">
+                                            <i class="bi bi-cookie" aria-hidden="true"></i>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold small text-dark">HttpOnly Strict Cookie Auth</div>
+                                            <div class="small text-muted">SameSite=Strict &amp; HTTPS Secure Policy</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3 rounded-4 border bg-white d-flex align-items-center gap-3">
+                                        <div class="stat-icon badge-soft-info" style="width: 38px; height: 38px; font-size: 1rem;">
+                                            <i class="bi bi-eye-slash-fill" aria-hidden="true"></i>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold small text-dark">No-Cache Protected</div>
+                                            <div class="small text-muted">Prevents back-button session replay</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <a asp-controller="Auth" asp-action="Logout" class="btn btn-outline-danger rounded-pill w-100 py-2 fw-semibold">
+                                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Sign Out Now
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: Activity & Privacy -->
+            <section id="tab-activity" class="settings-tab-pane @(activeTab == "activity" ? "" : "d-none")" role="tabpanel">
+                <div class="row g-4">
+                    <!-- Recent Faculty Audit Timeline -->
+                    <div class="col-12 col-lg-8">
+                        <div class="glass-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                                <div>
+                                    <h5 class="fw-bold font-heading m-0 text-dark">Recent Faculty Audit Timeline</h5>
+                                    <small class="text-muted">Immutable log of your grading, attendance, advising, and security actions</small>
+                                </div>
+                                <span class="badge badge-soft-primary rounded-pill px-3 py-1">Last @Model.RecentSecurityLogs.Count Events</span>
+                            </div>
+
+                            @if (!Model.RecentSecurityLogs.Any())
+                            {
+                                <div class="text-center py-5 text-muted small">
+                                    <i class="bi bi-journal-text fs-2 d-block mb-2" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                    No audit events have been recorded for your account yet.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-column gap-3">
+                                    @foreach (var log in Model.RecentSecurityLogs)
+                                    {
+                                        string dotColor = log.Severity switch
+                                        {
+                                            "Warning" => "var(--sims-warning)",
+                                            "Critical" => "var(--sims-danger)",
+                                            _ => "var(--sims-primary)"
+                                        };
+
+                                        <div class="p-3 rounded-4 border bg-white d-flex align-items-start gap-3">
+                                            <div class="timeline-dot" style="background: @dotColor;" aria-hidden="true"></div>
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                                    <span class="fw-bold small text-dark">@log.Action</span>
+                                                    <span class="small text-muted">@log.Timestamp.ToString("MMM dd, yyyy HH:mm") UTC</span>
+                                                </div>
+                                                <div class="small text-secondary mt-1">
+                                                    Target: <code class="px-2 py-1 rounded" style="background: var(--color-orange-50); color: var(--sims-primary-text);">@log.TargetEntity</code>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Account Data Portability Card -->
+                    <div class="col-12 col-lg-4">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 mb-3">
+                                    <i class="bi bi-file-earmark-code-fill fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                    <h5 class="fw-bold font-heading m-0 text-dark">Account Data Portability</h5>
+                                </div>
+                                <p class="small text-secondary mb-3">
+                                    Export a machine-readable JSON snapshot of your Faculty profile, assigned courses summary, advising metrics (@Model.PendingAdvisingCount pending / @Model.ResolvedAdvisingCount resolved), and recent audit activity.
+                                </p>
+                                <div class="p-3 rounded-4 border small mb-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important; color: var(--sims-primary-text);">
+                                    <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+                                    <strong>Privacy Safeguard:</strong> Password hashes and student credentials are strictly excluded from all exports.
+                                </div>
+                            </div>
+
+                            <a asp-controller="Faculty" asp-action="ExportAccountData"
+                               class="btn btn-primary-gradient rounded-pill w-100 py-2 fw-bold">
+                                <i class="bi bi-download me-1" aria-hidden="true"></i> Download My Faculty Data (.JSON)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Segmented Tab Switching
+            const tabButtons = document.querySelectorAll(".settings-tab-btn");
+            const tabPanes = document.querySelectorAll(".settings-tab-pane");
+
+            tabButtons.forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const target = btn.dataset.tabTarget;
+                    tabButtons.forEach(b => {
+                        const isActive = b === btn;
+                        b.classList.toggle("active-tab", isActive);
+                        b.setAttribute("aria-selected", isActive ? "true" : "false");
+                    });
+                    tabPanes.forEach(p => {
+                        p.classList.toggle("d-none", p.id !== `tab-${target}`);
+                    });
+                });
+            });
+
+            // 2. Show/Hide Password Eye Toggles
+            document.querySelectorAll(".btn-toggle-pw").forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const input = document.getElementById(btn.dataset.target);
+                    const icon = btn.querySelector("i");
+                    if (!input) return;
+                    const show = input.type === "password";
+                    input.type = show ? "text" : "password";
+                    if (icon) {
+                        icon.className = show ? "bi bi-eye-slash" : "bi bi-eye";
+                    }
+                });
+            });
+
+            // 3. Live Password Strength Meter & Checklist
+            const newPw = document.getElementById("NewPassword");
+            const confirmPw = document.getElementById("ConfirmNewPassword");
+            const strengthBar = document.getElementById("pwStrengthBar");
+            const strengthLabel = document.getElementById("pwStrengthLabel");
+
+            function updateReq(id, met) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.toggle("met", met);
+                const icon = el.querySelector("i");
+                if (icon) {
+                    icon.className = met ? "bi bi-check-circle-fill" : "bi bi-circle";
+                }
+            }
+
+            function evaluatePassword() {
+                if (!newPw) return;
+                const val = newPw.value || "";
+                const confirmVal = confirmPw ? (confirmPw.value || "") : "";
+
+                const hasLen = val.length >= 8;
+                const hasLetter = /[A-Za-z]/.test(val);
+                const hasDigit = /\d/.test(val);
+                const hasSpecialOrUpper = /[A-Z]/.test(val) && /[^A-Za-z0-9]/.test(val);
+                const matches = val.length > 0 && val === confirmVal;
+
+                updateReq("reqLen", hasLen);
+                updateReq("reqLetter", hasLetter);
+                updateReq("reqDigit", hasDigit);
+                updateReq("reqMatch", matches);
+
+                if (!val) {
+                    strengthBar.style.width = "0%";
+                    strengthBar.className = "progress-bar";
+                    strengthLabel.textContent = "Not entered";
+                    strengthLabel.className = "text-muted";
+                    return;
+                }
+
+                let score = 0;
+                if (hasLen) score++;
+                if (hasLetter) score++;
+                if (hasDigit) score++;
+                if (val.length >= 12 || hasSpecialOrUpper) score++;
+
+                const tiers = [
+                    { width: "25%", cls: "bg-danger", label: "Weak", textCls: "text-danger" },
+                    { width: "50%", cls: "bg-warning", label: "Fair", textCls: "text-warning" },
+                    { width: "75%", cls: "bg-info", label: "Good", textCls: "text-info" },
+                    { width: "100%", cls: "bg-success", label: "Strong", textCls: "text-success" }
+                ];
+                const tier = tiers[Math.max(0, Math.min(3, score - 1))];
+                strengthBar.style.width = tier.width;
+                strengthBar.className = `progress-bar ${tier.cls}`;
+                strengthLabel.textContent = tier.label;
+                strengthLabel.className = tier.textCls;
+            }
+
+            if (newPw) newPw.addEventListener("input", evaluatePassword);
+            if (confirmPw) confirmPw.addEventListener("input", evaluatePassword);
+        });
+    </script>
+}

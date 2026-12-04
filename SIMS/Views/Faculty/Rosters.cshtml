@@ -1,0 +1,850 @@
+@model SIMS.Models.ViewModels.FacultyRosterViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Faculty Portal - Student Rosters";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+
+    bool hasActiveFilter = !string.Equals(Model.StandingFilter, "All", StringComparison.OrdinalIgnoreCase)
+                           || !string.IsNullOrWhiteSpace(Model.SearchQuery);
+}
+
+<div class="d-flex min-vh-100">
+    <!-- Shared Faculty Portal Sidebar -->
+    <div class="no-print">
+        @await Html.PartialAsync("_FacultySidebar", new SIMS.Models.ViewModels.FacultySidebarViewModel
+        {
+            ActiveMenu = "Rosters",
+            FacultyName = Model.FacultyName,
+            Email = Model.Email,
+            Department = Model.Department,
+            AssignedCoursesCount = Model.AssignedCoursesCount,
+            PendingAdvisingCount = Model.PendingAdvisingCount
+        })
+    </div>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+        <!-- Top Toolbar -->
+        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center no-print">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultySidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <div>
+                    <h5 class="fw-bold m-0 font-heading text-dark">Student Rosters &amp; Academic Directory</h5>
+                    <span class="small text-muted">@Model.Department</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border" style="border-color: var(--color-orange-200) !important;">
+                    <i class="bi bi-person-badge-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                    <span class="small fw-semibold text-dark">@Model.FacultyName</span>
+                </div>
+                <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Body -->
+        <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Print-Only Official Roster Header -->
+            <div class="d-none d-print-block mb-4 pb-3 border-bottom">
+                <h2 class="fw-bold mb-1">SIMS Official Class Roster</h2>
+                <div class="small text-muted">
+                    <strong>Scope:</strong> @Model.SelectedCourseLabel &nbsp;|&nbsp;
+                    <strong>Instructor:</strong> @Model.FacultyName (@Model.Department) &nbsp;|&nbsp;
+                    <strong>Printed:</strong> @DateTime.Now.ToString("MMM dd, yyyy HH:mm")
+                </div>
+            </div>
+
+            <!-- Dismissible Feedback Alerts -->
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm no-print" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5 text-success flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["SuccessMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss success alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm no-print" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["ErrorMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss error alert"></button>
+                </div>
+            }
+
+            <!-- Hero Banner & Scope Toolbar -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden no-print" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-7">
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm mb-3" style="border-color: var(--color-orange-200) !important;">
+                            <i class="bi bi-building-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <span class="small fw-semibold text-secondary">@Model.Department</span>
+                        </div>
+                        <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
+                            Student Rosters &amp; <span class="gradient-text">Academic Directory</span>
+                        </h1>
+                        <p class="text-secondary mb-0" style="max-width: 62ch;">
+                            Inspect enrolled student profiles, track attendance and grading standing across your assigned courses, reach out directly via notifications, or export print-ready rosters.
+                        </p>
+                    </div>
+
+                    <div class="col-12 col-xl-5">
+                        @if (Model.AssignedCourses.Any())
+                        {
+                            <div class="bg-white bg-opacity-75 p-3 rounded-4 border" style="border-color: var(--color-orange-200) !important;">
+                                <form asp-controller="Faculty" asp-action="Rosters" method="get" class="mb-3">
+                                    <input type="hidden" name="standing" value="@Model.StandingFilter" />
+                                    <input type="hidden" name="search" value="@Model.SearchQuery" />
+                                    <label for="rosterCourseSelector" class="form-label small fw-bold text-muted text-uppercase mb-1">Course Scope</label>
+                                    <select id="rosterCourseSelector" name="courseId" class="form-select form-control-modern fw-semibold" onchange="this.form.submit()">
+                                        <option value="" selected="@(!Model.SelectedCourseId.HasValue)">All Assigned Courses (@Model.AssignedCourses.Sum(c => c.EnrolledCount) enrollments)</option>
+                                        @foreach (var c in Model.AssignedCourses)
+                                        {
+                                            <option value="@c.CourseId" selected="@(Model.SelectedCourseId == c.CourseId)">
+                                                @c.CourseCode — @c.CourseName (@c.EnrolledCount enrolled)
+                                            </option>
+                                        }
+                                    </select>
+                                </form>
+
+                                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                                    <a asp-controller="Faculty" asp-action="ExportRosterCsv" asp-route-courseId="@Model.SelectedCourseId"
+                                       class="btn btn-sm btn-primary-gradient rounded-pill px-3 py-2 fw-semibold">
+                                        <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export Roster (CSV)
+                                    </a>
+                                    <button type="button" id="btnPrintRoster"
+                                            class="btn btn-sm btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary"
+                                            style="border-color: var(--color-orange-200) !important;">
+                                        <i class="bi bi-printer-fill me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Print Roster
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="bg-white bg-opacity-75 p-3 rounded-4 border text-center" style="border-color: var(--color-orange-200) !important;">
+                                <span class="badge badge-soft-warning rounded-pill px-3 py-2 mb-1">
+                                    <i class="bi bi-journal-x me-1" aria-hidden="true"></i> 0 Assigned Courses
+                                </span>
+                                <div class="small text-muted">Awaiting course assignment from System Administration</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            @if (!Model.AssignedCourses.Any())
+            {
+                <!-- Empty State 1: 0 Assigned Courses -->
+                <section class="glass-card p-5 text-center" aria-label="No Assigned Courses">
+                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                         style="width: 72px; height: 72px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                        <i class="bi bi-easel2 fs-2" aria-hidden="true"></i>
+                    </div>
+                    <h3 class="fw-bold font-heading text-dark mb-2">No Courses Assigned Yet, @Model.FacultyName</h3>
+                    <p class="text-secondary mx-auto mb-0" style="max-width: 56ch;">
+                        Your Faculty account (<strong>@Model.Email</strong>) is active, but no courses have been assigned to you yet by System Administration. Once courses are assigned, your student rosters will appear here automatically.
+                    </p>
+                </section>
+            }
+            else
+            {
+                <!-- KPI Summary Strip (4 Glass Cards) -->
+                <section class="row g-3 g-lg-4 mb-4 no-print" aria-label="Roster Summary Metrics">
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Total Enrolled</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                    <i class="bi bi-people-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading text-dark">@Model.TotalEnrollmentsCount</span>
+                                <span class="text-muted fw-semibold">Seats</span>
+                            </div>
+                            <small class="text-muted">@Model.UniqueStudentsCount unique @(Model.UniqueStudentsCount == 1 ? "student" : "students") in scope</small>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Average GPA</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-info-subtle); color: var(--sims-info-text);">
+                                    <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading" style="color: var(--sims-primary-text);">
+                                    @(Model.AverageStudentGpa.HasValue ? Model.AverageStudentGpa.Value.ToString("0.00") : "--")
+                                </span>
+                                <span class="text-muted fw-semibold">/ 4.00</span>
+                            </div>
+                            <small class="text-muted">Cumulative student GPA average</small>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Avg Attendance</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-success-subtle); color: var(--sims-success-text);">
+                                    <i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading text-dark">
+                                    @(Model.AverageAttendanceRate.HasValue ? $"{Model.AverageAttendanceRate.Value:0.0}%" : "--")
+                                </span>
+                            </div>
+                            <small class="text-muted">Across all recorded course sessions</small>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Students At Risk</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: @(Model.AtRiskCount > 0 ? "var(--sims-danger-subtle)" : "var(--sims-success-subtle)"); color: @(Model.AtRiskCount > 0 ? "var(--sims-danger-text)" : "var(--sims-success-text)");">
+                                    <i class="bi @(Model.AtRiskCount > 0 ? "bi-exclamation-triangle-fill" : "bi-shield-check")" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading @(Model.AtRiskCount > 0 ? "text-danger" : "text-success")">
+                                    @Model.AtRiskCount
+                                </span>
+                                <span class="text-muted fw-semibold">Flagged</span>
+                            </div>
+                            <small class="text-muted">
+                                @(Model.AtRiskCount > 0 ? "Attendance < 80% or score < 60" : "All students in good standing")
+                            </small>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Filter Pills & Search Bar -->
+                <section class="glass-card p-3 p-md-4 mb-4 no-print" aria-label="Roster Filters">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="d-flex flex-wrap gap-2" role="navigation" aria-label="Standing Filters">
+                            <a asp-controller="Faculty" asp-action="Rosters"
+                               asp-route-courseId="@Model.SelectedCourseId"
+                               asp-route-standing="All"
+                               asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StandingFilter == "All" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                All <span class="badge bg-white bg-opacity-25 ms-1">@Model.AllCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Rosters"
+                               asp-route-courseId="@Model.SelectedCourseId"
+                               asp-route-standing="GoodStanding"
+                               asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StandingFilter == "GoodStanding" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Good Standing <span class="badge badge-soft-success ms-1">@Model.GoodStandingCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Rosters"
+                               asp-route-courseId="@Model.SelectedCourseId"
+                               asp-route-standing="AtRisk"
+                               asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StandingFilter == "AtRisk" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                At Risk <span class="badge badge-soft-danger ms-1">@Model.AtRiskCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Rosters"
+                               asp-route-courseId="@Model.SelectedCourseId"
+                               asp-route-standing="PendingGrade"
+                               asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StandingFilter == "PendingGrade" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Pending Grade <span class="badge badge-soft-warning ms-1">@Model.PendingGradeCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Rosters"
+                               asp-route-courseId="@Model.SelectedCourseId"
+                               asp-route-standing="Graded"
+                               asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StandingFilter == "Graded" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Graded <span class="badge badge-soft-info ms-1">@Model.GradedCount</span>
+                            </a>
+                        </div>
+
+                        <form asp-controller="Faculty" asp-action="Rosters" method="get" class="d-flex align-items-center gap-2" role="search">
+                            <input type="hidden" name="courseId" value="@Model.SelectedCourseId" />
+                            <input type="hidden" name="standing" value="@Model.StandingFilter" />
+                            <div class="input-group" style="width: 280px;">
+                                <span class="input-group-text border-end-0 rounded-start-pill ps-3 bg-white" style="border-color: var(--color-orange-200);">
+                                    <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                                </span>
+                                <input type="search"
+                                       id="rosterSearchInput"
+                                       name="search"
+                                       value="@Model.SearchQuery"
+                                       class="form-control form-control-sm form-control-modern border-start-0 rounded-end-pill"
+                                       placeholder="Search name, code, email, program..."
+                                       aria-label="Search student roster" />
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                @if (!Model.RosterEntries.Any())
+                {
+                    <!-- Empty State 2: No matching or enrolled students -->
+                    <section class="glass-card p-5 text-center" aria-label="Empty Roster">
+                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                             style="width: 68px; height: 68px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                            <i class="bi @(hasActiveFilter ? "bi-funnel" : "bi-person-plus") fs-2" aria-hidden="true"></i>
+                        </div>
+                        @if (hasActiveFilter)
+                        {
+                            <h4 class="fw-bold font-heading text-dark mb-2">No Students Match Your Current Filters</h4>
+                            <p class="text-secondary mb-4">Try switching standing filters or clearing your search query.</p>
+                            <a asp-controller="Faculty" asp-action="Rosters" asp-route-courseId="@Model.SelectedCourseId"
+                               class="btn btn-primary-gradient rounded-pill px-4 fw-semibold">
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Clear Filters
+                            </a>
+                        }
+                        else
+                        {
+                            <h4 class="fw-bold font-heading text-dark mb-2">No Students Enrolled Yet</h4>
+                            <p class="text-secondary mx-auto mb-0" style="max-width: 54ch;">
+                                Once students enroll in <strong>@Model.SelectedCourseLabel</strong> from the Student Portal, their profiles and academic standing will appear here.
+                            </p>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <!-- Responsive Student Roster Table -->
+                    <div class="glass-card overflow-hidden">
+                        <div class="table-responsive">
+                            <table class="table table-modern align-middle mb-0" id="rosterTable">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width: 230px;">Student</th>
+                                        <th style="min-width: 150px;">Program</th>
+                                        <th style="min-width: 165px;">Course</th>
+                                        <th class="text-center" style="min-width: 175px;">Academic Standing</th>
+                                        <th class="text-center" style="min-width: 170px;">Attendance</th>
+                                        <th class="text-end no-print" style="min-width: 195px;">Actions</th>
+                                        <th class="d-none d-print-table-cell text-center" style="width: 130px;">Signature</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in Model.RosterEntries)
+                                    {
+                                        string attBadgeClass = item.RecordedSessionsCount == 0
+                                            ? "bg-light text-muted border"
+                                            : (item.AttendanceRate < 80.0 ? "badge-soft-danger" : (item.AttendanceRate >= 90.0 ? "badge-soft-success" : "badge-soft-warning"));
+
+                                        string gradeBadgeClass = item.LetterGrade switch
+                                        {
+                                            "A+" or "A" or "A-" => "badge-soft-success",
+                                            "B+" or "B" => "badge-soft-primary",
+                                            "C+" or "C" or "D" => "badge-soft-warning",
+                                            "F" => "badge-soft-danger",
+                                            _ => "bg-light text-muted border"
+                                        };
+
+                                        <tr class="roster-row"
+                                            data-search="@($"{item.FullName} {item.StudentCode} {item.Email} {item.Program} {item.CourseCode}".ToLowerInvariant())">
+                                            <!-- Student -->
+                                            <td>
+                                                <div class="d-flex align-items-center gap-3">
+                                                    <div class="brand-icon rounded-circle flex-shrink-0 fw-bold no-print" style="width: 38px; height: 38px; font-size: 0.85rem;" aria-hidden="true">
+                                                        @item.Initials
+                                                    </div>
+                                                    <div class="overflow-hidden">
+                                                        <div class="fw-bold text-dark text-truncate">@item.FullName</div>
+                                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                            <span class="badge badge-soft-primary small rounded-pill">@item.StudentCode</span>
+                                                            <span class="small text-muted text-truncate">@item.Email</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            <!-- Program -->
+                                            <td>
+                                                <span class="badge bg-white text-dark border rounded-pill px-2 py-1 small" style="border-color: var(--color-orange-200) !important;">
+                                                    @item.Program
+                                                </span>
+                                            </td>
+
+                                            <!-- Course -->
+                                            <td>
+                                                <span class="badge badge-soft-primary rounded-pill px-2 py-1 fw-bold">@item.CourseCode</span>
+                                                <div class="small text-muted mt-1 text-truncate" style="max-width: 170px;" title="@item.ScheduleTime">@item.ScheduleTime</div>
+                                            </td>
+
+                                            <!-- Academic Standing -->
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center gap-1">
+                                                    <div class="small">
+                                                        <span class="text-muted">GPA:</span>
+                                                        <strong class="text-dark">@item.CumulativeGpa.ToString("0.00")</strong>
+                                                        &bull;
+                                                        <span class="badge @gradeBadgeClass rounded-pill px-2">@item.LetterGrade</span>
+                                                    </div>
+                                                    <span class="badge @(item.GradeStatus == "Submitted" ? "badge-soft-success" : "badge-soft-warning") rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                                        @(item.TotalScore.HasValue ? $"{item.TotalScore.Value:0.0}/100 • {item.GradeStatus}" : item.GradeStatus)
+                                                    </span>
+                                                </div>
+                                            </td>
+
+                                            <!-- Attendance -->
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center gap-1">
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <span class="badge @attBadgeClass rounded-pill px-2 py-1 fw-bold">
+                                                            @(item.RecordedSessionsCount > 0 ? $"{item.AttendanceRate:0.0}%" : "No Data")
+                                                        </span>
+                                                        @if (item.IsAtRisk)
+                                                        {
+                                                            <span class="badge badge-soft-danger rounded-pill px-2 py-1" style="font-size: 0.68rem;" title="@item.RiskReason">
+                                                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>At Risk
+                                                            </span>
+                                                        }
+                                                    </div>
+                                                    <small class="text-muted" style="font-size: 0.72rem;">
+                                                        P:@item.PresentCount L:@item.LateCount E:@item.ExcusedCount A:@item.AbsentCount
+                                                    </small>
+                                                </div>
+                                            </td>
+
+                                            <!-- Actions -->
+                                            <td class="text-end no-print">
+                                                <div class="d-inline-flex gap-2">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-light border rounded-pill px-3 fw-semibold text-secondary btn-view-profile"
+                                                            style="border-color: var(--color-orange-200) !important;"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#studentProfileModal"
+                                                            data-fullname="@item.FullName"
+                                                            data-initials="@item.Initials"
+                                                            data-code="@item.StudentCode"
+                                                            data-email="@item.Email"
+                                                            data-program="@item.Program"
+                                                            data-enrolled="@item.EnrollmentDate.ToString("MMM dd, yyyy")"
+                                                            data-status="@item.StudentStatus"
+                                                            data-gpa="@item.CumulativeGpa.ToString("0.00", CultureInfo.InvariantCulture)"
+                                                            data-courseid="@item.CourseId"
+                                                            data-coursecode="@item.CourseCode"
+                                                            data-coursename="@item.CourseName"
+                                                            data-credits="@item.Credits"
+                                                            data-schedule="@item.ScheduleTime"
+                                                            data-room="@item.Room"
+                                                            data-att="@(item.AttendanceScore.HasValue ? item.AttendanceScore.Value.ToString("0.#", CultureInfo.InvariantCulture) : "")"
+                                                            data-mid="@(item.MidtermScore.HasValue ? item.MidtermScore.Value.ToString("0.#", CultureInfo.InvariantCulture) : "")"
+                                                            data-asg="@(item.AssignmentScore.HasValue ? item.AssignmentScore.Value.ToString("0.#", CultureInfo.InvariantCulture) : "")"
+                                                            data-fin="@(item.FinalScore.HasValue ? item.FinalScore.Value.ToString("0.#", CultureInfo.InvariantCulture) : "")"
+                                                            data-total="@(item.TotalScore.HasValue ? item.TotalScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "--")"
+                                                            data-letter="@item.LetterGrade"
+                                                            data-gradestatus="@item.GradeStatus"
+                                                            data-note="@(item.FacultyNote ?? "")"
+                                                            data-sessions="@item.RecordedSessionsCount"
+                                                            data-attrate="@item.AttendanceRate.ToString("0.0", CultureInfo.InvariantCulture)"
+                                                            data-present="@item.PresentCount"
+                                                            data-late="@item.LateCount"
+                                                            data-excused="@item.ExcusedCount"
+                                                            data-absent="@item.AbsentCount"
+                                                            data-remabs="@item.RemainingAllowedAbsences"
+                                                            data-atrisk="@(item.IsAtRisk ? "true" : "false")"
+                                                            data-riskreason="@(item.RiskReason ?? "")">
+                                                        <i class="bi bi-person-vcard me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Profile
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold btn-message-student"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#sendStudentMessageModal"
+                                                            data-enrollmentid="@item.EnrollmentId"
+                                                            data-fullname="@item.FullName"
+                                                            data-code="@item.StudentCode"
+                                                            data-coursecode="@item.CourseCode"
+                                                            data-coursename="@item.CourseName">
+                                                        <i class="bi bi-chat-dots-fill me-1" aria-hidden="true"></i> Message
+                                                    </button>
+                                                </div>
+                                            </td>
+
+                                            <!-- Print-Only Signature Column -->
+                                            <td class="d-none d-print-table-cell text-center">
+                                                <div style="border-bottom: 1px solid #999; height: 22px;"></div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            }
+        </main>
+    </div>
+</div>
+
+<!-- Modal 1: Student Academic Profile -->
+<div class="modal fade no-print" id="studentProfileModal" tabindex="-1" aria-labelledby="studentProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden" style="border: 1px solid var(--color-orange-200) !important;">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="brand-icon rounded-circle fw-bold" id="profInitials" style="width: 48px; height: 48px; font-size: 1rem;">ST</div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0" id="studentProfileModalLabel">Student Academic Profile</h5>
+                        <div class="small text-muted" id="profIdentityMeta">Code &bull; Program</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
+            </div>
+
+            <div class="modal-body p-4 bg-white">
+                <!-- Risk Alert Banner (Hidden when Good Standing) -->
+                <div id="profRiskAlert" class="alert alert-danger border-0 rounded-4 d-none align-items-center gap-2 p-3 mb-4" role="alert">
+                    <i class="bi bi-exclamation-octagon-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div><strong>Academic Risk Flag:</strong> <span id="profRiskReason"></span></div>
+                </div>
+
+                <!-- Student & Course Summary Row -->
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-4 border h-100" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                            <div class="small fw-bold text-uppercase text-muted mb-2">Student Identity</div>
+                            <div class="small mb-1">
+                                <i class="bi bi-envelope-fill me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                <a id="profEmailLink" href="#" class="text-decoration-none fw-semibold" style="color: var(--sims-primary-text);"></a>
+                            </div>
+                            <div class="small text-secondary mb-1"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Enrolled: <strong id="profEnrolledDate"></strong></div>
+                            <div class="small text-secondary"><i class="bi bi-trophy-fill me-1 text-warning" aria-hidden="true"></i> Cumulative GPA: <strong id="profGpa" class="text-dark"></strong> / 4.00</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-4 border h-100" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                            <div class="small fw-bold text-uppercase text-muted mb-2">Course Context</div>
+                            <div class="fw-bold text-dark small mb-1" id="profCourseTitle"></div>
+                            <div class="small text-secondary mb-1"><i class="bi bi-clock me-1" aria-hidden="true"></i> <span id="profSchedule"></span></div>
+                            <div class="small text-secondary"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i> <span id="profRoom"></span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 10-30-20-40 Component Score Breakdown -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold font-heading m-0 text-dark">Course Grade Breakdown (10-30-20-40)</h6>
+                        <span class="badge badge-soft-primary rounded-pill px-3 py-1" id="profTotalSummary">Total: --</span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 border bg-white">
+                                <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Attendance</span><strong id="profAttScore">--/10</strong></div>
+                                <div class="progress rounded-pill" style="height: 6px; background: var(--color-orange-100);"><div id="profAttBar" class="progress-bar bg-gradient-primary" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 border bg-white">
+                                <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Midterm</span><strong id="profMidScore">--/30</strong></div>
+                                <div class="progress rounded-pill" style="height: 6px; background: var(--color-orange-100);"><div id="profMidBar" class="progress-bar bg-gradient-primary" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 border bg-white">
+                                <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Assignment</span><strong id="profAsgScore">--/20</strong></div>
+                                <div class="progress rounded-pill" style="height: 6px; background: var(--color-orange-100);"><div id="profAsgBar" class="progress-bar bg-gradient-primary" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-2 rounded-3 border bg-white">
+                                <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Final</span><strong id="profFinScore">--/40</strong></div>
+                                <div class="progress rounded-pill" style="height: 6px; background: var(--color-orange-100);"><div id="profFinBar" class="progress-bar bg-gradient-primary" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attendance Breakdown & Faculty Note -->
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-4 border bg-white h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold text-uppercase text-muted">Attendance Summary</span>
+                                <span class="badge badge-soft-success rounded-pill px-2" id="profAttRateBadge">0%</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <span class="badge badge-soft-success rounded-pill px-2 py-1" id="profCountP">Present: 0</span>
+                                <span class="badge badge-soft-warning rounded-pill px-2 py-1" id="profCountL">Late: 0</span>
+                                <span class="badge badge-soft-info rounded-pill px-2 py-1" id="profCountE">Excused: 0</span>
+                                <span class="badge badge-soft-danger rounded-pill px-2 py-1" id="profCountA">Absent: 0</span>
+                            </div>
+                            <small class="text-muted" id="profRemAbsences">Remaining allowed absences: 4</small>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-4 border bg-white h-100">
+                            <div class="small fw-bold text-uppercase text-muted mb-2">Faculty Evaluation Note</div>
+                            <p class="small text-secondary mb-0" id="profNoteText">No evaluation note recorded yet.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-top p-3 d-flex justify-content-between flex-wrap gap-2" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <div class="d-flex gap-2 flex-wrap">
+                    <a id="profGradebookLink" href="#" class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-table me-1" aria-hidden="true"></i> Open in Grade Book
+                    </a>
+                    <a id="profAttendanceLink" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-clipboard2-check me-1" aria-hidden="true"></i> Open Attendance
+                    </a>
+                </div>
+                <button type="button" class="btn btn-sm btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Send Direct Message / Notification -->
+<div class="modal fade no-print" id="sendStudentMessageModal" tabindex="-1" aria-labelledby="sendStudentMessageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden" style="border: 1px solid var(--color-orange-200) !important;">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="brand-icon rounded-circle">
+                        <i class="bi bi-chat-dots-fill text-white" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark" id="sendStudentMessageModalLabel">Send Direct Message</h5>
+                        <small class="text-muted" id="msgStudentSubtitle">Delivers an instant notification to the student portal</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
+            </div>
+            <form asp-controller="Faculty" asp-action="SendStudentMessage" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="msgEnrollmentId" name="EnrollmentId" />
+                <input type="hidden" name="ReturnCourseId" value="@Model.SelectedCourseId" />
+                <div class="modal-body p-4 bg-white">
+                    <!-- Quick-Fill Template Chips -->
+                    <div class="mb-3">
+                        <div class="small fw-bold text-muted text-uppercase mb-2">Quick Templates</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-msg-template"
+                                    data-cat="Attendance"
+                                    data-title="Attendance Check-In"
+                                    data-body="I noticed recent absences in class. Please reach out during office hours so we can keep your attendance above the 80% exam eligibility threshold.">
+                                Attendance Check-in
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-msg-template"
+                                    data-cat="Advising"
+                                    data-title="Office Hours Invitation"
+                                    data-body="Let's schedule a quick 15-minute advising session during office hours this week to review your coursework progress and upcoming milestones.">
+                                Office Hours Invite
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-msg-template"
+                                    data-cat="Grade"
+                                    data-title="Great Academic Performance"
+                                    data-body="Excellent work on your recent coursework and class participation! Keep up this strong momentum toward the final assessment.">
+                                Great Performance
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="msgCategory" class="form-label small fw-bold text-muted text-uppercase">Category</label>
+                        <select id="msgCategory" name="Category" class="form-select form-control-modern" required>
+                            <option value="Notice">Notice — General Update</option>
+                            <option value="Advising">Advising — Academic Guidance</option>
+                            <option value="Attendance">Attendance — Roll Call / Eligibility</option>
+                            <option value="Grade">Grade — Evaluation Feedback</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="msgTitle" class="form-label small fw-bold text-muted text-uppercase">Subject / Title</label>
+                        <input type="text" id="msgTitle" name="Title" class="form-control form-control-modern"
+                               minlength="3" maxlength="120" placeholder="Enter message subject..." required />
+                    </div>
+
+                    <div class="mb-0">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="msgBody" class="form-label small fw-bold text-muted text-uppercase mb-0">Message</label>
+                            <small class="text-muted" id="msgCharCounter">0 / 800</small>
+                        </div>
+                        <textarea id="msgBody" name="Message" rows="4" class="form-control form-control-modern"
+                                  minlength="5" maxlength="800" placeholder="Write a direct message to the student..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">
+                        <i class="bi bi-send-fill me-1" aria-hidden="true"></i> Send Notification
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    @@media print {
+        .no-print,
+        .portal-sidebar,
+        .offcanvas,
+        .modal,
+        .modal-backdrop {
+            display: none !important;
+        }
+
+        body.sims-body,
+        main {
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
+        }
+
+        .glass-card {
+            box-shadow: none !important;
+            border: 1px solid #d6d3d1 !important;
+            background: #ffffff !important;
+        }
+
+        table {
+            font-size: 11px !important;
+        }
+    }
+</style>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Print Roster button
+            const btnPrint = document.getElementById("btnPrintRoster");
+            if (btnPrint) {
+                btnPrint.addEventListener("click", () => window.print());
+            }
+
+            // 2. Live instant client-side search filter on roster rows
+            const searchInput = document.getElementById("rosterSearchInput");
+            const rosterRows = Array.from(document.querySelectorAll("tr.roster-row"));
+            if (searchInput && rosterRows.length > 0) {
+                searchInput.addEventListener("input", function () {
+                    const term = searchInput.value.trim().toLowerCase();
+                    rosterRows.forEach(row => {
+                        const haystack = row.dataset.search || "";
+                        row.classList.toggle("d-none", Boolean(term) && !haystack.includes(term));
+                    });
+                });
+            }
+
+            // 3. Populate Student Academic Profile Modal
+            const profileButtons = document.querySelectorAll(".btn-view-profile");
+            const gradebookBaseUrl = "@Url.Action("Index", "Faculty")";
+            const attendanceBaseUrl = "@Url.Action("Attendance", "Faculty")";
+
+            function setScoreBar(valStr, max, labelElId, barElId) {
+                const labelEl = document.getElementById(labelElId);
+                const barEl = document.getElementById(barElId);
+                if (!valStr) {
+                    if (labelEl) labelEl.textContent = `--/${max}`;
+                    if (barEl) barEl.style.width = "0%";
+                    return;
+                }
+                const num = parseFloat(valStr);
+                const pct = Math.min(100, Math.max(0, Math.round((num / max) * 100)));
+                if (labelEl) labelEl.textContent = `${valStr}/${max}`;
+                if (barEl) barEl.style.width = `${pct}%`;
+            }
+
+            profileButtons.forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const d = btn.dataset;
+                    document.getElementById("profInitials").textContent = d.initials || "ST";
+                    document.getElementById("studentProfileModalLabel").textContent = d.fullname || "Student Profile";
+                    document.getElementById("profIdentityMeta").textContent = `${d.code} • ${d.program} • ${d.status}`;
+
+                    const emailLink = document.getElementById("profEmailLink");
+                    emailLink.textContent = d.email || "";
+                    emailLink.href = d.email ? `mailto:${d.email}` : "#";
+
+                    document.getElementById("profEnrolledDate").textContent = d.enrolled || "";
+                    document.getElementById("profGpa").textContent = d.gpa || "0.00";
+                    document.getElementById("profCourseTitle").textContent = `${d.coursecode} — ${d.coursename} (${d.credits} Cr)`;
+                    document.getElementById("profSchedule").textContent = d.schedule || "TBA";
+                    document.getElementById("profRoom").textContent = d.room || "TBA";
+
+                    document.getElementById("profTotalSummary").textContent = `Total: ${d.total}/100 (${d.letter}) • ${d.gradestatus}`;
+                    setScoreBar(d.att, 10, "profAttScore", "profAttBar");
+                    setScoreBar(d.mid, 30, "profMidScore", "profMidBar");
+                    setScoreBar(d.asg, 20, "profAsgScore", "profAsgBar");
+                    setScoreBar(d.fin, 40, "profFinScore", "profFinBar");
+
+                    const sessions = parseInt(d.sessions || "0", 10);
+                    document.getElementById("profAttRateBadge").textContent = sessions > 0 ? `${d.attrate}% (${sessions} sessions)` : "No sessions yet";
+                    document.getElementById("profCountP").textContent = `Present: ${d.present || 0}`;
+                    document.getElementById("profCountL").textContent = `Late: ${d.late || 0}`;
+                    document.getElementById("profCountE").textContent = `Excused: ${d.excused || 0}`;
+                    document.getElementById("profCountA").textContent = `Absent: ${d.absent || 0}`;
+                    document.getElementById("profRemAbsences").textContent = `Remaining allowed absences: ${d.remabs || 0} of 4`;
+
+                    document.getElementById("profNoteText").textContent = d.note && d.note.trim() !== ""
+                        ? d.note
+                        : "No evaluation note recorded yet.";
+
+                    const riskAlert = document.getElementById("profRiskAlert");
+                    if (d.atrisk === "true") {
+                        riskAlert.classList.remove("d-none");
+                        riskAlert.classList.add("d-flex");
+                        document.getElementById("profRiskReason").textContent = d.riskreason || "Requires follow-up";
+                    } else {
+                        riskAlert.classList.add("d-none");
+                        riskAlert.classList.remove("d-flex");
+                    }
+
+                    document.getElementById("profGradebookLink").href = `${gradebookBaseUrl}?courseId=${encodeURIComponent(d.courseid || "")}`;
+                    document.getElementById("profAttendanceLink").href = `${attendanceBaseUrl}?courseId=${encodeURIComponent(d.courseid || "")}`;
+                });
+            });
+
+            // 4. Populate Send Direct Message Modal + Templates + Live Character Counter
+            const msgButtons = document.querySelectorAll(".btn-message-student");
+            const msgTitle = document.getElementById("msgTitle");
+            const msgBody = document.getElementById("msgBody");
+            const msgCategory = document.getElementById("msgCategory");
+            const msgCounter = document.getElementById("msgCharCounter");
+
+            function updateMsgCounter() {
+                if (msgBody && msgCounter) {
+                    msgCounter.textContent = `${msgBody.value.length} / 800`;
+                }
+            }
+
+            if (msgBody) {
+                msgBody.addEventListener("input", updateMsgCounter);
+            }
+
+            msgButtons.forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const d = btn.dataset;
+                    document.getElementById("msgEnrollmentId").value = d.enrollmentid || "";
+                    document.getElementById("msgStudentSubtitle").textContent = `To: ${d.fullname} (${d.code}) • ${d.coursecode}`;
+                    if (msgCategory) msgCategory.value = "Notice";
+                    if (msgTitle) msgTitle.value = "";
+                    if (msgBody) msgBody.value = "";
+                    updateMsgCounter();
+                });
+            });
+
+            document.querySelectorAll(".btn-msg-template").forEach(chip => {
+                chip.addEventListener("click", function () {
+                    if (msgCategory && chip.dataset.cat) msgCategory.value = chip.dataset.cat;
+                    if (msgTitle && chip.dataset.title) msgTitle.value = chip.dataset.title;
+                    if (msgBody && chip.dataset.body) msgBody.value = chip.dataset.body;
+                    updateMsgCounter();
+                });
+            });
+        });
+    </script>
+}

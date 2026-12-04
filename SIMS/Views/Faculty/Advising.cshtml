@@ -1,0 +1,689 @@
+@model SIMS.Models.ViewModels.FacultyAdvisingViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Faculty Portal - Advising & Requests";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+
+    bool hasActiveFilter = !string.Equals(Model.StatusFilter, "All", StringComparison.OrdinalIgnoreCase)
+                           || !string.Equals(Model.PriorityFilter, "All", StringComparison.OrdinalIgnoreCase)
+                           || !string.Equals(Model.CategoryFilter, "All", StringComparison.OrdinalIgnoreCase)
+                           || !string.IsNullOrWhiteSpace(Model.SearchQuery);
+}
+
+<div class="d-flex min-vh-100">
+    <!-- Shared Faculty Portal Sidebar -->
+    @await Html.PartialAsync("_FacultySidebar", new SIMS.Models.ViewModels.FacultySidebarViewModel
+    {
+        ActiveMenu = "Advising",
+        FacultyName = Model.FacultyName,
+        Email = Model.Email,
+        Department = Model.Department,
+        AssignedCoursesCount = Model.AssignedCoursesCount,
+        PendingAdvisingCount = Model.PendingAdvisingCount
+    })
+
+    <!-- Main Workspace Area -->
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+        <!-- Top Toolbar -->
+        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultySidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <div>
+                    <h5 class="fw-bold m-0 font-heading text-dark">Advising &amp; Student Requests</h5>
+                    <span class="small text-muted">@Model.Department</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border" style="border-color: var(--color-orange-200) !important;">
+                    <i class="bi bi-person-badge-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                    <span class="small fw-semibold text-dark">@Model.FacultyName</span>
+                </div>
+                <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                </a>
+            </div>
+        </header>
+
+        <!-- Main Body -->
+        <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Dismissible Feedback Alerts -->
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5 text-success flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["SuccessMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss success alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["ErrorMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss error alert"></button>
+                </div>
+            }
+
+            <!-- Hero Banner & Action Bar -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-8">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm" style="border-color: var(--color-orange-200) !important;">
+                                <i class="bi bi-building-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                                <span class="small fw-semibold text-secondary">@Model.Department</span>
+                            </div>
+                            <span class="badge @(Model.PendingAdvisingCount > 0 ? "badge-soft-warning" : "badge-soft-success") rounded-pill px-3 py-2">
+                                <i class="bi @(Model.PendingAdvisingCount > 0 ? "bi-inbox-fill" : "bi-check-circle-fill") me-1" aria-hidden="true"></i>
+                                @Model.PendingAdvisingCount Pending in Queue
+                            </span>
+                            @if (Model.UrgentActiveCount > 0)
+                            {
+                                <span class="badge badge-soft-danger rounded-pill px-3 py-2">
+                                    <i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>
+                                    @Model.UrgentActiveCount Urgent
+                                </span>
+                            }
+                        </div>
+                        <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
+                            Advising &amp; <span class="gradient-text">Student Requests</span>
+                        </h1>
+                        <p class="text-secondary mb-0" style="max-width: 64ch;">
+                            Review academic advising appointments, respond to grade or attendance inquiries with full student context, and send instant status updates to student portals.
+                        </p>
+                    </div>
+
+                    <div class="col-12 col-xl-4 d-flex flex-wrap justify-content-xl-end gap-2">
+                        <a asp-controller="Faculty" asp-action="ExportAdvisingCsv"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                            <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export Log (CSV)
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KPI Summary Strip (4 Glass Cards) -->
+            <section class="row g-3 g-lg-4 mb-4" aria-label="Advising Queue Metrics">
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Open Requests</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: @(Model.OpenTicketsCount > 0 ? "var(--sims-danger-subtle)" : "var(--color-orange-100)"); color: @(Model.OpenTicketsCount > 0 ? "var(--sims-danger-text)" : "var(--sims-primary-text)");">
+                                <i class="bi bi-envelope-exclamation-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading @(Model.OpenTicketsCount > 0 ? "text-danger" : "text-dark")">@Model.OpenTicketsCount</span>
+                            <span class="text-muted fw-semibold">Awaiting Action</span>
+                        </div>
+                        <small class="text-muted">Requires initial faculty response</small>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">In Review</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-info-subtle); color: var(--sims-info-text);">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading text-dark">@Model.InReviewTicketsCount</span>
+                            <span class="text-muted fw-semibold">Active</span>
+                        </div>
+                        <small class="text-muted">Currently being evaluated</small>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Resolved Requests</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-success-subtle); color: var(--sims-success-text);">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading text-success">@Model.ResolvedTicketsCount</span>
+                            <span class="text-muted fw-semibold">Completed</span>
+                        </div>
+                        <small class="text-muted">@Model.ClosedCount closed in archive</small>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Upcoming Meetings</span>
+                            <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-warning-subtle); color: var(--sims-warning-text);">
+                                <i class="bi bi-calendar-event-fill" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <span class="display-6 fw-extrabold font-heading" style="color: var(--sims-primary-text);">@Model.UpcomingMeetingsCount</span>
+                            <span class="text-muted fw-semibold">Requested</span>
+                        </div>
+                        <small class="text-muted">Future office-hours appointments</small>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Conditional Upcoming Advising Meetings Strip -->
+            @if (Model.UpcomingMeetings.Any())
+            {
+                <section class="glass-card p-4 mb-4" aria-label="Upcoming Advising Meetings">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-calendar-heart-fill fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <h6 class="fw-bold font-heading m-0 text-dark">Upcoming Requested Advising Slots</h6>
+                        </div>
+                        <small class="text-muted">Soonest active appointments awaiting confirmation</small>
+                    </div>
+
+                    <div class="row g-3">
+                        @foreach (var mtg in Model.UpcomingMeetings)
+                        {
+                            <div class="col-12 col-md-6 col-xl-3">
+                                <div class="p-3 rounded-4 border h-100 d-flex flex-column justify-content-between bg-white" style="border-color: var(--color-orange-200) !important;">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="badge badge-soft-primary rounded-pill px-2 py-1 small">@mtg.TicketCode</span>
+                                            <span class="small fw-bold" style="color: var(--sims-primary-text);">
+                                                <i class="bi bi-clock me-1" aria-hidden="true"></i>@mtg.PreferredMeetingDate!.Value.ToString("MMM dd, HH:mm")
+                                            </span>
+                                        </div>
+                                        <div class="fw-bold text-dark small text-truncate">@mtg.StudentFullName</div>
+                                        <div class="small text-muted text-truncate mb-3" title="@mtg.Subject">@mtg.Subject</div>
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary rounded-pill w-100 fw-semibold btn-open-ticket"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#advisingWorkspaceModal"
+                                            data-id="@mtg.Id"
+                                            data-code="@mtg.TicketCode"
+                                            data-category="@mtg.Category"
+                                            data-priority="@mtg.Priority"
+                                            data-status="@mtg.Status"
+                                            data-subject="@mtg.Subject"
+                                            data-message="@mtg.Message"
+                                            data-response="@(mtg.ResponseMessage ?? "")"
+                                            data-meeting="@(mtg.PreferredMeetingDate.HasValue ? mtg.PreferredMeetingDate.Value.ToString("MMM dd, yyyy 'at' HH:mm") : "Not requested")"
+                                            data-created="@mtg.CreatedAt.ToString("MMM dd, yyyy HH:mm")"
+                                            data-studentname="@mtg.StudentFullName"
+                                            data-studentinitials="@mtg.StudentInitials"
+                                            data-studentcode="@mtg.StudentCode"
+                                            data-studentemail="@mtg.StudentEmail"
+                                            data-studentprogram="@mtg.StudentProgram"
+                                            data-studentgpa="@mtg.StudentGpa.ToString("0.00", CultureInfo.InvariantCulture)"
+                                            data-sharedcourses="@string.Join(", ", mtg.SharedCourseCodes)">
+                                        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i> Review &amp; Confirm
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (Model.AllCount == 0)
+            {
+                <!-- Empty State 1: 0 Requests Assigned -->
+                <section class="glass-card p-5 text-center" aria-label="No Advising Requests">
+                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                         style="width: 72px; height: 72px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                        <i class="bi bi-chat-square-heart fs-2" aria-hidden="true"></i>
+                    </div>
+                    <h3 class="fw-bold font-heading text-dark mb-2">Your Advising Inbox Is Clear, @Model.FacultyName</h3>
+                    <p class="text-secondary mx-auto mb-0" style="max-width: 58ch;">
+                        When students submit academic advising appointments, grade inquiries, or attendance appeals addressed to you from the Student Portal, their requests will appear here automatically with full academic context.
+                    </p>
+                </section>
+            }
+            else
+            {
+                <!-- Filter & Search Toolbar -->
+                <section class="glass-card p-3 p-md-4 mb-4" aria-label="Advising Filters">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                        <div class="d-flex flex-wrap gap-2" role="navigation" aria-label="Status Filters">
+                            <a asp-controller="Faculty" asp-action="Advising"
+                               asp-route-status="All" asp-route-priority="@Model.PriorityFilter" asp-route-category="@Model.CategoryFilter" asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "All" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                All <span class="badge bg-white bg-opacity-25 ms-1">@Model.AllCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Advising"
+                               asp-route-status="Open" asp-route-priority="@Model.PriorityFilter" asp-route-category="@Model.CategoryFilter" asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Open" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Open <span class="badge badge-soft-warning ms-1">@Model.OpenCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Advising"
+                               asp-route-status="In Review" asp-route-priority="@Model.PriorityFilter" asp-route-category="@Model.CategoryFilter" asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "In Review" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                In Review <span class="badge badge-soft-info ms-1">@Model.InReviewCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Advising"
+                               asp-route-status="Resolved" asp-route-priority="@Model.PriorityFilter" asp-route-category="@Model.CategoryFilter" asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Resolved" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Resolved <span class="badge badge-soft-success ms-1">@Model.ResolvedCount</span>
+                            </a>
+                            <a asp-controller="Faculty" asp-action="Advising"
+                               asp-route-status="Closed" asp-route-priority="@Model.PriorityFilter" asp-route-category="@Model.CategoryFilter" asp-route-search="@Model.SearchQuery"
+                               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Closed" ? "btn-primary-gradient" : "btn-light border text-secondary")">
+                                Closed <span class="badge bg-light text-muted border ms-1">@Model.ClosedCount</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <form asp-controller="Faculty" asp-action="Advising" method="get" class="row g-2 align-items-center" role="search">
+                        <input type="hidden" name="status" value="@Model.StatusFilter" />
+                        <div class="col-12 col-md-3">
+                            <select name="priority" class="form-select form-select-sm form-control-modern rounded-pill" onchange="this.form.submit()" aria-label="Filter by priority">
+                                <option value="All" selected="@(Model.PriorityFilter == "All")">All Priorities</option>
+                                <option value="Urgent" selected="@(Model.PriorityFilter == "Urgent")">Urgent Only</option>
+                                <option value="High" selected="@(Model.PriorityFilter == "High")">High Priority</option>
+                                <option value="Normal" selected="@(Model.PriorityFilter == "Normal")">Normal Priority</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <select name="category" class="form-select form-select-sm form-control-modern rounded-pill" onchange="this.form.submit()" aria-label="Filter by category">
+                                <option value="All" selected="@(Model.CategoryFilter == "All")">All Categories</option>
+                                @foreach (var cat in Model.AvailableCategories)
+                                {
+                                    <option value="@cat" selected="@(string.Equals(Model.CategoryFilter, cat, StringComparison.OrdinalIgnoreCase))">@cat</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <div class="input-group">
+                                <span class="input-group-text border-end-0 rounded-start-pill ps-3 bg-white" style="border-color: var(--color-orange-200);">
+                                    <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                                </span>
+                                <input type="search" id="advisingSearchInput" name="search" value="@Model.SearchQuery"
+                                       class="form-control form-control-sm form-control-modern border-start-0 rounded-end-pill"
+                                       placeholder="Search ticket code, subject, student..."
+                                       aria-label="Search advising requests" />
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                @if (!Model.Tickets.Any())
+                {
+                    <!-- Empty State 2: 0 Matching Filter Results -->
+                    <section class="glass-card p-5 text-center" aria-label="No Matching Requests">
+                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                             style="width: 64px; height: 64px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                            <i class="bi bi-funnel fs-3" aria-hidden="true"></i>
+                        </div>
+                        <h4 class="fw-bold font-heading text-dark mb-2">No Advising Requests Match Your Filters</h4>
+                        <p class="text-secondary mb-4">Adjust the status, priority, or category filter to view other tickets.</p>
+                        <a asp-controller="Faculty" asp-action="Advising" class="btn btn-primary-gradient rounded-pill px-4 fw-semibold">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Clear Filters
+                        </a>
+                    </section>
+                }
+                else
+                {
+                    <!-- Advising Requests Table -->
+                    <div class="glass-card overflow-hidden">
+                        <div class="table-responsive">
+                            <table class="table table-modern align-middle mb-0" id="advisingTable">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width: 260px;">Ticket &amp; Subject</th>
+                                        <th style="min-width: 210px;">Student</th>
+                                        <th class="text-center" style="min-width: 155px;">Priority &amp; Meeting</th>
+                                        <th class="text-center" style="min-width: 140px;">Status &amp; Updated</th>
+                                        <th class="text-end" style="min-width: 205px;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var ticket in Model.Tickets)
+                                    {
+                                        string priorityClass = ticket.Priority switch
+                                        {
+                                            "Urgent" => "badge-soft-danger",
+                                            "High" => "badge-soft-warning",
+                                            _ => "badge-soft-info"
+                                        };
+
+                                        string statusClass = ticket.Status switch
+                                        {
+                                            "Open" => "badge-soft-primary",
+                                            "In Review" => "badge-soft-info",
+                                            "Resolved" => "badge-soft-success",
+                                            _ => "bg-light text-muted border"
+                                        };
+
+                                        string previewMsg = ticket.Message.Length > 95
+                                            ? ticket.Message.Substring(0, 95) + "..."
+                                            : ticket.Message;
+
+                                        <tr class="advising-row"
+                                            data-search="@($"{ticket.TicketCode} {ticket.Subject} {ticket.Message} {ticket.StudentFullName} {ticket.StudentCode} {ticket.Category}".ToLowerInvariant())">
+                                            <!-- Ticket & Subject -->
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                                                    <span class="badge badge-soft-primary rounded-pill px-2 py-1 fw-bold">@ticket.TicketCode</span>
+                                                    <span class="badge bg-white text-secondary border rounded-pill px-2 py-1" style="font-size: 0.7rem; border-color: var(--color-orange-200) !important;">
+                                                        @ticket.Category
+                                                    </span>
+                                                </div>
+                                                <div class="fw-bold text-dark small mb-1">@ticket.Subject</div>
+                                                <div class="small text-muted" style="max-width: 340px;">@previewMsg</div>
+                                            </td>
+
+                                            <!-- Student Context -->
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2 mb-1">
+                                                    <div class="brand-icon rounded-circle flex-shrink-0 fw-bold" style="width: 34px; height: 34px; font-size: 0.8rem;" aria-hidden="true">
+                                                        @ticket.StudentInitials
+                                                    </div>
+                                                    <div class="overflow-hidden">
+                                                        <div class="fw-bold text-dark small text-truncate">@ticket.StudentFullName</div>
+                                                        <div class="small text-muted" style="font-size: 0.74rem;">@ticket.StudentCode &bull; GPA @ticket.StudentGpa.ToString("0.00")</div>
+                                                    </div>
+                                                </div>
+                                                @if (ticket.SharedCourseCodes.Any())
+                                                {
+                                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                                        @foreach (var cCode in ticket.SharedCourseCodes)
+                                                        {
+                                                            <span class="badge badge-soft-primary rounded-pill px-2" style="font-size: 0.66rem;">@cCode</span>
+                                                        }
+                                                    </div>
+                                                }
+                                            </td>
+
+                                            <!-- Priority & Meeting -->
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center gap-1">
+                                                    <span class="badge @priorityClass rounded-pill px-3 py-1 fw-bold">
+                                                        <i class="bi @(ticket.Priority == "Urgent" ? "bi-exclamation-octagon-fill" : ticket.Priority == "High" ? "bi-arrow-up-circle-fill" : "bi-dot") me-1" aria-hidden="true"></i>@ticket.Priority
+                                                    </span>
+                                                    @if (ticket.PreferredMeetingDate.HasValue)
+                                                    {
+                                                        <small class="text-secondary fw-medium" style="font-size: 0.72rem;" title="Preferred meeting slot">
+                                                            <i class="bi bi-calendar-event me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@ticket.PreferredMeetingDate.Value.ToString("MMM dd, HH:mm")
+                                                        </small>
+                                                    }
+                                                </div>
+                                            </td>
+
+                                            <!-- Status & Updated -->
+                                            <td class="text-center">
+                                                <div class="d-flex flex-column align-items-center gap-1">
+                                                    <span class="badge @statusClass rounded-pill px-3 py-1 fw-bold">@ticket.Status</span>
+                                                    <small class="text-muted" style="font-size: 0.72rem;">
+                                                        @((ticket.UpdatedAt ?? ticket.CreatedAt).ToString("MMM dd, HH:mm"))
+                                                    </small>
+                                                </div>
+                                            </td>
+
+                                            <!-- Actions -->
+                                            <td class="text-end">
+                                                <div class="d-inline-flex gap-2 align-items-center flex-wrap justify-content-end">
+                                                    @if (string.Equals(ticket.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                                                    {
+                                                        <form asp-controller="Faculty" asp-action="UpdateTicketStatus" method="post" class="d-inline">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="TicketId" value="@ticket.Id" />
+                                                            <input type="hidden" name="Status" value="In Review" />
+                                                            <input type="hidden" name="ReturnStatusFilter" value="@Model.StatusFilter" />
+                                                            <button type="submit" class="btn btn-sm btn-light border rounded-pill px-3 fw-semibold text-secondary"
+                                                                    style="border-color: var(--color-orange-200) !important;"
+                                                                    title="Mark ticket as In Review">
+                                                                <i class="bi bi-play-circle me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Start Review
+                                                            </button>
+                                                        </form>
+                                                    }
+
+                                                    <button type="button"
+                                                            class="btn btn-sm @(ticket.IsActionable ? "btn-primary-gradient" : "btn-outline-primary") rounded-pill px-3 fw-semibold btn-open-ticket"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#advisingWorkspaceModal"
+                                                            data-id="@ticket.Id"
+                                                            data-code="@ticket.TicketCode"
+                                                            data-category="@ticket.Category"
+                                                            data-priority="@ticket.Priority"
+                                                            data-status="@ticket.Status"
+                                                            data-subject="@ticket.Subject"
+                                                            data-message="@ticket.Message"
+                                                            data-response="@(ticket.ResponseMessage ?? "")"
+                                                            data-meeting="@(ticket.PreferredMeetingDate.HasValue ? ticket.PreferredMeetingDate.Value.ToString("MMM dd, yyyy 'at' HH:mm") : "Not requested")"
+                                                            data-created="@ticket.CreatedAt.ToString("MMM dd, yyyy HH:mm")"
+                                                            data-studentname="@ticket.StudentFullName"
+                                                            data-studentinitials="@ticket.StudentInitials"
+                                                            data-studentcode="@ticket.StudentCode"
+                                                            data-studentemail="@ticket.StudentEmail"
+                                                            data-studentprogram="@ticket.StudentProgram"
+                                                            data-studentgpa="@ticket.StudentGpa.ToString("0.00", CultureInfo.InvariantCulture)"
+                                                            data-sharedcourses="@string.Join(", ", ticket.SharedCourseCodes)">
+                                                        <i class="bi @(ticket.IsActionable ? "bi-reply-fill" : "bi-eye-fill") me-1" aria-hidden="true"></i>
+                                                        @(ticket.IsActionable ? "Reply / Manage" : "View Thread")
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            }
+        </main>
+    </div>
+</div>
+
+<!-- Interactive Advising Workspace Modal -->
+<div class="modal fade" id="advisingWorkspaceModal" tabindex="-1" aria-labelledby="advisingWorkspaceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden" style="border: 1px solid var(--color-orange-200) !important;">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="brand-icon rounded-circle fw-bold" id="wsStudentInitials" style="width: 46px; height: 46px; font-size: 0.95rem;">ST</div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h5 class="modal-title fw-bold text-dark mb-0" id="advisingWorkspaceModalLabel">Advising Ticket</h5>
+                            <span class="badge badge-soft-primary rounded-pill px-2 py-1 small" id="wsTicketCode">ADV-000</span>
+                            <span class="badge badge-soft-info rounded-pill px-2 py-1 small" id="wsTicketStatus">Open</span>
+                        </div>
+                        <small class="text-muted" id="wsStudentContext">Student Name &bull; Code &bull; Program</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
+            </div>
+
+            <form asp-controller="Faculty" asp-action="RespondAdvising" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="wsTicketId" name="TicketId" />
+                <input type="hidden" name="ReturnStatusFilter" value="@Model.StatusFilter" />
+
+                <div class="modal-body p-4 bg-white">
+                    <!-- Student Academic Context Bar -->
+                    <div class="p-3 rounded-4 border mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                        <div class="small">
+                            <i class="bi bi-envelope-fill me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <a id="wsStudentEmail" href="#" class="fw-semibold text-decoration-none" style="color: var(--sims-primary-text);"></a>
+                            &nbsp;&bull;&nbsp;
+                            <span>GPA: <strong id="wsStudentGpa" class="text-dark"></strong></span>
+                            &nbsp;&bull;&nbsp;
+                            <span>Shared Courses: <strong id="wsSharedCourses" class="text-dark"></strong></span>
+                        </div>
+                        <div class="small text-secondary">
+                            <i class="bi bi-calendar-event me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            Meeting: <strong id="wsMeetingSlot" class="text-dark"></strong>
+                        </div>
+                    </div>
+
+                    <!-- Original Student Inquiry -->
+                    <div class="p-3 rounded-4 border mb-3 bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <div>
+                                <span class="badge bg-light text-secondary border rounded-pill px-2 py-1 small me-1" id="wsCategory">Category</span>
+                                <span class="badge badge-soft-warning rounded-pill px-2 py-1 small" id="wsPriority">Priority</span>
+                            </div>
+                            <small class="text-muted" id="wsCreatedAt"></small>
+                        </div>
+                        <h6 class="fw-bold text-dark mb-2" id="wsSubject"></h6>
+                        <p class="small text-secondary mb-0" id="wsMessage" style="white-space: pre-wrap;"></p>
+                    </div>
+
+                    <!-- Existing Advisor Response Preview (shown when already answered) -->
+                    <div id="wsExistingResponseBox" class="p-3 rounded-4 border mb-3 d-none" style="background: var(--color-emerald-50); border-color: var(--color-emerald-100) !important;">
+                        <div class="small fw-bold text-success mb-1">
+                            <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Previous Advisor Response
+                        </div>
+                        <p class="small text-dark mb-0" id="wsExistingResponseText" style="white-space: pre-wrap;"></p>
+                    </div>
+
+                    <!-- Quick-Fill Response Templates -->
+                    <div class="mb-3">
+                        <div class="small fw-bold text-muted text-uppercase mb-2">Quick-Fill Templates</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-reply-template"
+                                    data-status="Resolved"
+                                    data-body="Your requested advising meeting slot is confirmed. Please bring your current coursework notes so we can review your progress together during office hours.">
+                                Confirm Meeting Slot
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-reply-template"
+                                    data-status="In Review"
+                                    data-body="Thank you for reaching out. I have a schedule conflict at your requested time — please let me know if you are available during my next office hours window.">
+                                Request Reschedule
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 small fw-semibold btn-reply-template"
+                                    data-status="Resolved"
+                                    data-body="I have reviewed your grade and attendance record in SIMS and updated the relevant feedback notes. Please check your Student Portal and reach out if you have any follow-up questions.">
+                                Grade / Attendance Reviewed
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Advisor Response Inputs -->
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label for="wsTargetStatus" class="form-label small fw-bold text-muted text-uppercase">Update Status To</label>
+                            <select id="wsTargetStatus" name="Status" class="form-select form-control-modern" required>
+                                <option value="In Review">In Review</option>
+                                <option value="Resolved" selected>Resolved</option>
+                                <option value="Closed">Closed</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="wsResponseMessage" class="form-label small fw-bold text-muted text-uppercase mb-0">Advisor Response</label>
+                                <small class="text-muted" id="wsCharCounter">0 / 1500</small>
+                            </div>
+                            <textarea id="wsResponseMessage" name="ResponseMessage" rows="4"
+                                      class="form-control form-control-modern"
+                                      minlength="5" maxlength="1500"
+                                      placeholder="Write your advising guidance, meeting confirmation, or resolution details..."
+                                      required></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">
+                        <i class="bi bi-send-fill me-1" aria-hidden="true"></i> Send Response &amp; Notify Student
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Live client-side search filter on advising table
+            const searchInput = document.getElementById("advisingSearchInput");
+            const rows = Array.from(document.querySelectorAll("tr.advising-row"));
+            if (searchInput && rows.length > 0) {
+                searchInput.addEventListener("input", function () {
+                    const term = searchInput.value.trim().toLowerCase();
+                    rows.forEach(row => {
+                        const haystack = row.dataset.search || "";
+                        row.classList.toggle("d-none", Boolean(term) && !haystack.includes(term));
+                    });
+                });
+            }
+
+            // 2. Populate Advising Workspace Modal + Templates + Live Character Counter
+            const openButtons = document.querySelectorAll(".btn-open-ticket");
+            const respTextarea = document.getElementById("wsResponseMessage");
+            const targetStatus = document.getElementById("wsTargetStatus");
+            const charCounter = document.getElementById("wsCharCounter");
+
+            function updateCounter() {
+                if (respTextarea && charCounter) {
+                    charCounter.textContent = `${respTextarea.value.length} / 1500`;
+                }
+            }
+
+            if (respTextarea) {
+                respTextarea.addEventListener("input", updateCounter);
+            }
+
+            openButtons.forEach(btn => {
+                btn.addEventListener("click", function () {
+                    const d = btn.dataset;
+                    document.getElementById("wsTicketId").value = d.id || "";
+                    document.getElementById("wsTicketCode").textContent = d.code || "";
+                    document.getElementById("wsTicketStatus").textContent = d.status || "";
+                    document.getElementById("wsStudentInitials").textContent = d.studentinitials || "ST";
+                    document.getElementById("advisingWorkspaceModalLabel").textContent = d.studentname || "Student Request";
+                    document.getElementById("wsStudentContext").textContent = `${d.studentcode} • ${d.studentprogram}`;
+
+                    const emailLink = document.getElementById("wsStudentEmail");
+                    emailLink.textContent = d.studentemail || "";
+                    emailLink.href = d.studentemail ? `mailto:${d.studentemail}` : "#";
+
+                    document.getElementById("wsStudentGpa").textContent = d.studentgpa || "0.00";
+                    document.getElementById("wsSharedCourses").textContent = d.sharedcourses && d.sharedcourses.trim() !== ""
+                        ? d.sharedcourses
+                        : "None currently enrolled";
+                    document.getElementById("wsMeetingSlot").textContent = d.meeting || "Not requested";
+
+                    document.getElementById("wsCategory").textContent = d.category || "";
+                    document.getElementById("wsPriority").textContent = d.priority || "";
+                    document.getElementById("wsCreatedAt").textContent = `Submitted ${d.created || ""}`;
+                    document.getElementById("wsSubject").textContent = d.subject || "";
+                    document.getElementById("wsMessage").textContent = d.message || "";
+
+                    const existingBox = document.getElementById("wsExistingResponseBox");
+                    const existingText = document.getElementById("wsExistingResponseText");
+                    if (d.response && d.response.trim() !== "") {
+                        existingBox.classList.remove("d-none");
+                        existingText.textContent = d.response;
+                        if (respTextarea) respTextarea.value = d.response;
+                    } else {
+                        existingBox.classList.add("d-none");
+                        existingText.textContent = "";
+                        if (respTextarea) respTextarea.value = "";
+                    }
+
+                    if (targetStatus) {
+                        targetStatus.value = (d.status === "Closed") ? "Closed" : "Resolved";
+                    }
+
+                    updateCounter();
+                });
+            });
+
+            document.querySelectorAll(".btn-reply-template").forEach(chip => {
+                chip.addEventListener("click", function () {
+                    if (targetStatus && chip.dataset.status) targetStatus.value = chip.dataset.status;
+                    if (respTextarea && chip.dataset.body) respTextarea.value = chip.dataset.body;
+                    updateCounter();
+                });
+            });
+        });
+    </script>
+}
