@@ -43,18 +43,50 @@ namespace SIMS.Models.ViewModels
         public string Password { get; set; } = "password123";
     }
 
+    public class FacultyRecordItemViewModel
+    {
+        public Guid FacultyId { get; set; }
+        public string FacultyName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public int AssignedCoursesCount { get; set; }
+        public List<string> AssignedCourseCodes { get; set; } = new();
+    }
+
+    public class AdminCourseOptionViewModel
+    {
+        public Guid CourseId { get; set; }
+        public string CourseCode { get; set; } = string.Empty;
+        public string CourseName { get; set; } = string.Empty;
+        public int Credits { get; set; }
+        public Guid? FacultyId { get; set; }
+        public string AssignedFacultyName { get; set; } = "Unassigned";
+        public int EnrolledCount { get; set; }
+    }
+
+    public class AssignCourseInputModel
+    {
+        [Required]
+        public Guid CourseId { get; set; }
+
+        public Guid? FacultyId { get; set; }
+    }
+
     public class CreateFacultyInputModel
     {
-        [Required(ErrorMessage = "Faculty name is required")]
+        [Required(ErrorMessage = "Faculty name is required"), StringLength(100)]
         public string FacultyName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Institutional email is required"), EmailAddress]
+        [Required(ErrorMessage = "Institutional email is required"), EmailAddress, StringLength(100)]
         public string Email { get; set; } = string.Empty;
 
+        [StringLength(100)]
         public string Department { get; set; } = "Department of Software Engineering & Architecture";
 
-        [Required, MinLength(6)]
+        [Required(ErrorMessage = "Initial password is required"), MinLength(6, ErrorMessage = "Password must be at least 6 characters")]
         public string Password { get; set; } = "faculty123";
+
+        public List<Guid> AssignedCourseIds { get; set; } = new();
     }
 
     public class AdminDashboardViewModel
@@ -71,6 +103,8 @@ namespace SIMS.Models.ViewModels
         public string SelectedStatusFilter { get; set; } = "All";
 
         public List<StudentRecordItemViewModel> Students { get; set; } = new();
+        public List<FacultyRecordItemViewModel> Faculties { get; set; } = new();
+        public List<AdminCourseOptionViewModel> Courses { get; set; } = new();
         public List<SystemAuditLogViewModel> AuditLogs { get; set; } = new();
         public CreateStudentInputModel NewStudent { get; set; } = new();
         public CreateFacultyInputModel NewFaculty { get; set; } = new();

@@ -54,20 +54,38 @@ namespace SIMS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateFaculty(AdminDashboardViewModel model)
         {
-            if (string.IsNullOrWhiteSpace(model.NewFaculty.FacultyName) || string.IsNullOrWhiteSpace(model.NewFaculty.Email))
+            if (model?.NewFaculty == null ||
+                string.IsNullOrWhiteSpace(model.NewFaculty.FacultyName) ||
+                string.IsNullOrWhiteSpace(model.NewFaculty.Email))
             {
                 TempData["ErrorMessage"] = "Faculty Name and Institutional Email are required.";
                 return RedirectToAction("Dashboard");
             }
 
-            var success = await _adminService.CreateFacultyAsync(model.NewFaculty);
+            var (success, message) = await _adminService.CreateFacultyAsync(model.NewFaculty);
             if (success)
             {
-                TempData["SuccessMessage"] = $"Faculty account for {model.NewFaculty.FacultyName} created successfully!";
+                TempData["SuccessMessage"] = message;
             }
             else
             {
-                TempData["ErrorMessage"] = "Failed to create faculty account. Ensure email is unique.";
+                TempData["ErrorMessage"] = message;
+            }
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignCourse(AssignCourseInputModel input)
+        {
+            var (success, message) = await _adminService.AssignCourseToFacultyAsync(input);
+            if (success)
+            {
+                TempData["SuccessMessage"] = message;
+            }
+            else
+            {
+                TempData["ErrorMessage"] = message;
             }
             return RedirectToAction("Dashboard");
         }

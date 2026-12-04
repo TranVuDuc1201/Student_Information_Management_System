@@ -1,363 +1,594 @@
-@model SIMS.Models.ViewModels.FacultyGradingViewModel
+@model SIMS.Models.ViewModels.FacultyGradebookViewModel
+@using System.Globalization
 @{
-    ViewData["Title"] = "Faculty Portal - Grade Book";
+    ViewData["Title"] = "Faculty Portal - Grade Book & Evaluation";
     ViewData["FluidLayout"] = true;
     ViewData["HideNav"] = true;
 }
 
 <div class="d-flex min-vh-100">
-    <!-- Faculty Sidebar -->
-    <aside class="portal-sidebar d-none d-lg-flex flex-column p-3 position-sticky top-0" style="width: 280px; height: 100vh;">
-        <div class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom" style="border-color: var(--color-orange-200) !important;">
-            <div class="brand-icon">
-                <i class="bi bi-person-video3 text-white fs-5"></i>
-            </div>
-            <div>
-                <span class="fs-5 fw-bold gradient-text">SIMS</span>
-                <span class="d-block small text-muted text-uppercase fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Faculty Console</span>
-            </div>
-        </div>
-
-        <nav class="nav flex-column gap-1 flex-grow-1">
-            <a href="#" class="sidebar-nav-item active">
-                <i class="bi bi-table"></i>
-                <span>Grade Book & Evaluation</span>
-            </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-collection-play-fill"></i>
-                <span>My Assigned Courses</span>
-                <span class="badge rounded-pill badge-soft-info ms-auto">@Model.AssignedCourses.Count</span>
-            </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-people-fill"></i>
-                <span>Student Rosters</span>
-            </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-file-earmark-bar-graph"></i>
-                <span>Assessment Reports</span>
-            </a>
-            <a href="#" class="sidebar-nav-item">
-                <i class="bi bi-calendar-check"></i>
-                <span>Office Hours & Advising</span>
-            </a>
-            <div class="border-top my-3" style="border-color: var(--color-orange-200) !important;"></div>
-            <a href="#" class="sidebar-nav-item text-muted">
-                <i class="bi bi-gear-fill"></i>
-                <span>Grading Scheme Config</span>
-            </a>
-        </nav>
-
-        <div class="glass-card p-3 d-flex align-items-center gap-3 mt-auto">
-            <div class="brand-icon rounded-circle" style="width: 42px; height: 42px;">
-                <i class="bi bi-person-badge-fill text-white"></i>
-            </div>
-            <div class="overflow-hidden">
-                <div class="fw-bold small text-truncate text-dark">@Model.FacultyName</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Faculty ID: PROF-2026</div>
-            </div>
-            <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger border" title="Sign Out">
-                <i class="bi bi-box-arrow-right"></i>
-            </a>
-        </div>
-    </aside>
+    <!-- Shared Faculty Portal Sidebar -->
+    @await Html.PartialAsync("_FacultySidebar", new SIMS.Models.ViewModels.FacultySidebarViewModel
+    {
+        ActiveMenu = "Gradebook",
+        FacultyName = Model.FacultyName,
+        Email = Model.Email,
+        Department = Model.Department,
+        AssignedCoursesCount = Model.AssignedCoursesCount,
+        PendingAdvisingCount = Model.PendingAdvisingCount
+    })
 
     <!-- Faculty Workspace Content Area -->
     <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
-        <!-- Top Toolbar -->
+        <!-- Top Toolbar (No demo role switcher) -->
         <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultyNav">
-                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);"></i>
+                <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFacultySidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
                 </button>
                 <div>
-                    <h5 class="fw-bold m-0 font-heading text-dark">Course Grade Entry & Evaluation</h5>
-                    <span class="small text-muted">@Model.Department &bull; @Model.Semester</span>
+                    <h5 class="fw-bold m-0 font-heading text-dark">Grade Book &amp; Evaluation</h5>
+                    <span class="small text-muted">@Model.Department</span>
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
-                <div class="dropdown">
-                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3 dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-arrow-repeat me-1"></i> Switch Role
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3" style="border: 1px solid var(--color-orange-200) !important;">
-                        <li><a class="dropdown-item" asp-controller="Student" asp-action="Index">Student View</a></li>
-                        <li><a class="dropdown-item active" style="background-color: var(--sims-primary); color: #fff;" asp-controller="Faculty" asp-action="Index">Faculty View</a></li>
-                        <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Admin View</a></li>
-                    </ul>
+            <div class="d-flex align-items-center gap-3">
+                <div class="d-none d-sm-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border" style="border-color: var(--color-orange-200) !important;">
+                    <i class="bi bi-person-badge-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                    <span class="small fw-semibold text-dark">@Model.FacultyName</span>
                 </div>
+                <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                </a>
             </div>
         </header>
 
-        <!-- Offcanvas Mobile Navigation for Faculty -->
-        <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileFacultyNav" style="background: var(--sims-bg);">
-            <div class="offcanvas-header border-bottom" style="border-color: var(--color-orange-200) !important;">
-                <h5 class="offcanvas-title gradient-text fw-bold">SIMS Faculty</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
-            </div>
-            <div class="offcanvas-body d-flex flex-column">
-                <nav class="nav flex-column gap-2">
-                    <a href="#" class="sidebar-nav-item active"><i class="bi bi-table"></i> Grade Book</a>
-                    <a href="#" class="sidebar-nav-item"><i class="bi bi-collection-play-fill"></i> Assigned Courses</a>
-                    <a href="#" class="sidebar-nav-item"><i class="bi bi-people-fill"></i> Student Rosters</a>
-                </nav>
-                <div class="mt-auto pt-3 border-top" style="border-color: var(--color-orange-200) !important;">
-                    <a asp-controller="Auth" asp-action="Logout" class="btn btn-outline-danger w-100 rounded-pill">Sign Out</a>
-                </div>
-            </div>
-        </div>
-
         <!-- Main Body -->
         <main class="p-3 p-lg-4 overflow-auto">
+            <!-- Dismissible Feedback Alerts -->
             @if (TempData["SuccessMessage"] != null)
             {
-                <div class="alert alert-success border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
-                    <i class="bi bi-check-circle-fill fs-5 text-success"></i>
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5 text-success flex-shrink-0" aria-hidden="true"></i>
                     <div>@TempData["SuccessMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss success alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["ErrorMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss error alert"></button>
+                </div>
+            }
+            @if (TempData["InfoMessage"] != null)
+            {
+                <div class="alert alert-warning alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert" style="background: var(--color-orange-100); color: var(--sims-primary-text);">
+                    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div>@TempData["InfoMessage"]</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss info alert"></button>
                 </div>
             }
 
-            <!-- Header Controls & Strategy Toolbar Card -->
-            <div class="glass-card p-4 mb-4">
-                <div class="row g-3 align-items-center justify-content-between">
-                    <!-- Course Picker -->
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-bold text-muted text-uppercase mb-1">Active Course</label>
-                        <select class="form-select form-control-modern fw-semibold" onchange="window.location.href='@Url.Action("Portal", "Faculty")?courseId=' + this.value">
-                            @foreach (var c in Model.AssignedCourses)
-                            {
-                                <option value="@c.CourseId" selected="@(c.CourseId == Model.SelectedCourseId)">
-                                    @c.CourseCode - @c.CourseName (@c.TotalEnrolled/@c.MaxCapacity)
-                                </option>
-                            }
-                        </select>
-                    </div>
-
-                    <!-- Grading Strategy Dropdown -->
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-bold text-muted text-uppercase mb-1">Grading Strategy</label>
-                        <select class="form-select form-control-modern" id="gradingStrategy">
-                            <option value="weighted" selected>Standard-Weighted (10% Att, 30% Mid, 20% Asgn, 40% Final)</option>
-                            <option value="linear">Absolute Scale (Sum of raw points / 100)</option>
-                            <option value="curved">Bell Curve Adjusted Distribution</option>
-                        </select>
-                    </div>
-
-                    <!-- Auto-calculate GPA Toggle & Quick Actions -->
-                    <div class="col-12 col-md-4 d-flex flex-column align-items-md-end justify-content-center">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" id="autoCalcGpaToggle" checked>
-                            <label class="form-check-label small fw-semibold text-secondary" for="autoCalcGpaToggle">
-                                Live Auto-calculate GPA
-                            </label>
+            <!-- Hero Banner & Course Switcher -->
+            <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-xl-7">
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm mb-3" style="border-color: var(--color-orange-200) !important;">
+                            <i class="bi bi-building-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                            <span class="small fw-semibold text-secondary">@Model.Department</span>
                         </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-light border rounded-pill px-3 fw-semibold text-secondary" type="button" onclick="alert('Exporting grade sheet to CSV...')">
-                                <i class="bi bi-file-earmark-excel text-success me-1"></i> Export CSV
-                            </button>
-                            <button class="btn btn-sm btn-primary-gradient rounded-pill px-3" type="submit" form="gradeSheetForm">
-                                <i class="bi bi-cloud-arrow-up me-1"></i> Save & Notify
-                            </button>
+                        <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
+                            Welcome, <span class="gradient-text">@Model.FacultyName</span>
+                        </h1>
+                        <p class="text-secondary mb-0" style="max-width: 62ch;">
+                            Evaluate enrolled students using the 10-30-20-40 weighted rubric, automatically synchronize cumulative 4.0 GPAs, and publish real-time grade notifications.
+                        </p>
+                    </div>
+
+                    <div class="col-12 col-xl-5">
+                        @if (Model.AssignedCourses.Any() && Model.SelectedCourse != null)
+                        {
+                            <div class="bg-white bg-opacity-75 p-3 rounded-4 border" style="border-color: var(--color-orange-200) !important;">
+                                <form asp-controller="Faculty" asp-action="Index" method="get" id="courseSwitcherForm" class="mb-3">
+                                    <label for="courseSelector" class="form-label small fw-bold text-muted text-uppercase mb-1">Active Assigned Course</label>
+                                    <select id="courseSelector" name="courseId" class="form-select form-control-modern fw-semibold" onchange="this.form.submit()">
+                                        @foreach (var c in Model.AssignedCourses)
+                                        {
+                                            <option value="@c.CourseId" selected="@(c.CourseId == Model.SelectedCourse.CourseId)">
+                                                @c.CourseCode — @c.CourseName (@c.EnrolledCount enrolled)
+                                            </option>
+                                        }
+                                    </select>
+                                </form>
+
+                                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                                    <div class="small text-muted d-flex flex-wrap gap-2">
+                                        <span><i class="bi bi-clock me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@Model.SelectedCourse.ScheduleTime</span>
+                                        <span><i class="bi bi-geo-alt me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@Model.SelectedCourse.Room</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 ms-auto">
+                                        <a asp-controller="Faculty" asp-action="ExportCsv" asp-route-courseId="@Model.SelectedCourse.CourseId"
+                                           class="btn btn-sm btn-light border rounded-pill px-3 py-2 fw-semibold text-secondary"
+                                           style="border-color: var(--color-orange-200) !important;">
+                                            <i class="bi bi-filetype-csv me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Export CSV
+                                        </a>
+                                        @if (Model.StudentGrades.Any())
+                                        {
+                                            <button type="submit" form="gradeSheetForm" class="btn btn-sm btn-primary-gradient rounded-pill px-3 py-2 fw-semibold">
+                                                <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i> Save &amp; Notify Students
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="bg-white bg-opacity-75 p-3 rounded-4 border text-center" style="border-color: var(--color-orange-200) !important;">
+                                <span class="badge badge-soft-warning rounded-pill px-3 py-2 mb-1">
+                                    <i class="bi bi-journal-x me-1" aria-hidden="true"></i> 0 Assigned Courses
+                                </span>
+                                <div class="small text-muted">Awaiting course assignment from System Administration</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            @if (!Model.AssignedCourses.Any() || Model.SelectedCourse == null)
+            {
+                <!-- Empty State 1: Brand-New Faculty (0 Assigned Courses) -->
+                <section class="glass-card p-5 text-center" aria-label="No Assigned Courses">
+                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                         style="width: 72px; height: 72px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                        <i class="bi bi-easel2 fs-2" aria-hidden="true"></i>
+                    </div>
+                    <h3 class="fw-bold font-heading text-dark mb-2">Welcome to SIMS, @Model.FacultyName!</h3>
+                    <p class="text-secondary mx-auto mb-4" style="max-width: 56ch;">
+                        Your Faculty account (<strong>@Model.Email</strong>) is active and verified, but no courses have been assigned to you yet by System Administration. Once an administrator assigns one or more courses to your profile, your live Grade Book and student rosters will appear here automatically.
+                    </p>
+                    <div class="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill border" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                        <i class="bi bi-shield-check text-success" aria-hidden="true"></i>
+                        <span class="small fw-semibold text-secondary">Account Status: Active &bull; Department: @Model.Department</span>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <!-- KPI Summary Strip (4 Glass Cards) -->
+                <section class="row g-3 g-lg-4 mb-4" aria-label="Course Gradebook Metrics">
+                    <!-- KPI 1: Total Enrolled -->
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Total Enrolled</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                                    <i class="bi bi-people-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading text-dark">@Model.TotalEnrolled</span>
+                                <span class="text-muted fw-semibold">Students</span>
+                            </div>
+                            <small class="text-muted">@Model.SelectedCourse.CourseCode &bull; @Model.SelectedCourse.Credits Credits</small>
                         </div>
                     </div>
-                </div>
 
-                <!-- Stats summary badges -->
-                <div class="row g-3 mt-3 pt-3 border-top" style="border-color: var(--color-orange-200) !important;">
-                    <div class="col-6 col-md-3">
-                        <div class="small text-muted">Total Enrolled</div>
-                        <div class="fw-bold fs-5 text-dark">@Model.StudentGrades.Count Students</div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="small text-muted">Graded Entries</div>
-                        <div class="fw-bold fs-5 text-success">@Model.GradedCount / @Model.StudentGrades.Count</div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="small text-muted">Pending Submissions</div>
-                        <div class="fw-bold fs-5" style="color: var(--sims-warning-text);">@Model.PendingCount</div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="small text-muted">Class Average</div>
-                        <div class="fw-bold fs-5" style="color: var(--sims-primary-text);">87.75% (3.68 GPA)</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Spreadsheet Grade Entry Table -->
-            <form id="gradeSheetForm" asp-controller="Faculty" asp-action="SaveGrades" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="SelectedCourseId" />
-                <input type="hidden" asp-for="SelectedCourseCode" />
-                <input type="hidden" asp-for="SelectedCourseName" />
-
-                <div class="glass-card overflow-hidden">
-                    <div class="table-responsive">
-                        <table class="table table-modern align-middle mb-0" id="gradesTable">
-                            <thead>
-                                <tr>
-                                    <th style="min-width: 220px;">Student Information</th>
-                                    <th class="text-center" style="width: 130px;">Attendance (10%)</th>
-                                    <th class="text-center" style="width: 130px;">Midterm (30%)</th>
-                                    <th class="text-center" style="width: 130px;">Assignment (20%)</th>
-                                    <th class="text-center" style="width: 130px;">Final Exam (40%)</th>
-                                    <th class="text-center" style="width: 120px;">Total (100%)</th>
-                                    <th class="text-center" style="width: 100px;">Grade</th>
-                                    <th class="text-center" style="width: 120px;">Status</th>
-                                    <th style="min-width: 160px;">Faculty Notes</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @for (int i = 0; i < Model.StudentGrades.Count; i++)
-                                {
-                                    var item = Model.StudentGrades[i];
-                                    <tr class="grade-row" data-index="@i">
-                                        <input type="hidden" name="StudentGrades[@i].EnrollmentId" value="@item.EnrollmentId" />
-                                        <input type="hidden" name="StudentGrades[@i].StudentId" value="@item.StudentId" />
-                                        <input type="hidden" name="StudentGrades[@i].StudentCode" value="@item.StudentCode" />
-                                        <input type="hidden" name="StudentGrades[@i].StudentName" value="@item.StudentName" />
-
-                                        <!-- Student Info -->
-                                        <td>
-                                            <div class="d-flex align-items-center gap-3">
-                                                <img src="@item.AvatarUrl" alt="@item.StudentName" class="rounded-circle border" style="width: 36px; height: 36px; object-fit: cover; border-color: var(--color-orange-200) !important;">
-                                                <div>
-                                                    <span class="fw-bold d-block text-dark">@item.StudentName</span>
-                                                    <span class="badge badge-soft-primary small rounded-pill">@item.StudentCode</span>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        <!-- Attendance 10% -->
-                                        <td>
-                                            <input type="number" step="0.5" min="0" max="10" 
-                                                   class="form-control text-center form-control-modern input-attendance" 
-                                                   name="StudentGrades[@i].AttendanceScore" 
-                                                   value="@item.AttendanceScore" placeholder="0 - 10" />
-                                        </td>
-
-                                        <!-- Midterm 30% -->
-                                        <td>
-                                            <input type="number" step="0.5" min="0" max="30" 
-                                                   class="form-control text-center form-control-modern input-midterm" 
-                                                   name="StudentGrades[@i].MidtermScore" 
-                                                   value="@item.MidtermScore" placeholder="0 - 30" />
-                                        </td>
-
-                                        <!-- Assignment 20% -->
-                                        <td>
-                                            <input type="number" step="0.5" min="0" max="20" 
-                                                   class="form-control text-center form-control-modern input-assignment" 
-                                                   name="StudentGrades[@i].AssignmentScore" 
-                                                   value="@item.AssignmentScore" placeholder="0 - 20" />
-                                        </td>
-
-                                        <!-- Final Exam 40% -->
-                                        <td>
-                                            <input type="number" step="0.5" min="0" max="40" 
-                                                   class="form-control text-center form-control-modern input-final" 
-                                                   name="StudentGrades[@i].FinalScore" 
-                                                   value="@item.FinalScore" placeholder="0 - 40" />
-                                        </td>
-
-                                        <!-- Total Calculated -->
-                                        <td class="text-center">
-                                            <span class="fw-extrabold fs-6 cell-total" style="color: var(--sims-primary-text);">
-                                                @(item.TotalCalculatedScore.HasValue ? item.TotalCalculatedScore.Value.ToString("0.0") : "--")
-                                            </span>
-                                            <input type="hidden" name="StudentGrades[@i].TotalCalculatedScore" class="input-hidden-total" value="@item.TotalCalculatedScore" />
-                                        </td>
-
-                                        <!-- Letter Grade -->
-                                        <td class="text-center">
-                                            <span class="badge cell-grade @(item.LetterGrade.StartsWith("A") ? "badge-soft-success" : item.LetterGrade.StartsWith("B") ? "badge-soft-primary" : "badge-soft-warning") px-3 py-2 rounded-pill fw-bold">
-                                                @item.LetterGrade
-                                            </span>
-                                            <input type="hidden" name="StudentGrades[@i].LetterGrade" class="input-hidden-grade" value="@item.LetterGrade" />
-                                        </td>
-
-                                        <!-- Status -->
-                                        <td class="text-center">
-                                            <span class="badge @(item.Status == "Submitted" ? "badge-soft-success" : "badge-soft-warning") rounded-pill px-2 py-1 small">
-                                                <i class="bi @(item.Status == "Submitted" ? "bi-check2" : "bi-clock") me-1"></i>
-                                                @item.Status
-                                            </span>
-                                        </td>
-
-                                        <!-- Notes -->
-                                        <td>
-                                            <input type="text" class="form-control form-control-sm form-control-modern" 
-                                                   name="StudentGrades[@i].Note" 
-                                                   value="@item.Note" placeholder="Feedback/memo..." />
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                    <!-- KPI 2: Graded vs Pending -->
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Graded vs. Pending</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-success-subtle); color: var(--sims-success-text);">
+                                    <i class="bi bi-check2-all" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading text-success">@Model.GradedEntriesCount</span>
+                                <span class="text-muted fw-semibold">/ @Model.TotalEnrolled Submitted</span>
+                            </div>
+                            <div>
+                                <span class="badge @(Model.PendingSubmissionsCount > 0 ? "badge-soft-warning" : "badge-soft-success") rounded-pill px-2 py-1 small">
+                                    <i class="bi @(Model.PendingSubmissionsCount > 0 ? "bi-clock-history" : "bi-patch-check-fill") me-1" aria-hidden="true"></i>
+                                    @Model.PendingSubmissionsCount Pending
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Bottom Action Bar -->
-                    <div class="p-3 d-flex justify-content-between align-items-center border-top" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
-                        <small class="text-muted">
-                            <i class="bi bi-info-circle me-1" style="color: var(--sims-primary);"></i> Changes calculate dynamically. Press <strong>Save & Notify</strong> to commit grades to student transcripts.
-                        </small>
-                        <button type="submit" class="btn btn-primary-gradient px-4 py-2 rounded-pill fw-bold">
-                            <i class="bi bi-check2-circle me-1"></i> Save & Notify Students
-                        </button>
+                    <!-- KPI 3: Class Average -->
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Class Average</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-info-subtle); color: var(--sims-info-text);">
+                                    <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading" style="color: var(--sims-primary-text);">
+                                    @(Model.GradedEntriesCount > 0 ? $"{Model.ClassAverageScore:0.0}%" : "--")
+                                </span>
+                            </div>
+                            <small class="text-muted">
+                                @(Model.GradedEntriesCount > 0 ? $"Equivalent to {Model.ClassAverageGpa:0.00} / 4.00 GPA" : "No submitted grades yet")
+                            </small>
+                        </div>
                     </div>
-                </div>
-            </form>
+
+                    <!-- KPI 4: Pass Rate -->
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Pass Rate</span>
+                                <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-warning-subtle); color: var(--sims-warning-text);">
+                                    <i class="bi bi-trophy-fill" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="display-6 fw-extrabold font-heading text-dark">
+                                    @(Model.GradedEntriesCount > 0 ? $"{Model.PassRatePercentage:0.#}%" : "--")
+                                </span>
+                                <span class="text-muted fw-semibold">Pass</span>
+                            </div>
+                            <small class="text-muted">Threshold: &ge; 50.0 / 100 (Grade D or higher)</small>
+                        </div>
+                    </div>
+                </section>
+
+                @if (!Model.StudentGrades.Any())
+                {
+                    <!-- Empty State 2: Course with 0 Enrolled Students -->
+                    <section class="glass-card p-5 text-center" aria-label="No Enrolled Students">
+                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                             style="width: 68px; height: 68px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                            <i class="bi bi-person-plus fs-2" aria-hidden="true"></i>
+                        </div>
+                        <h4 class="fw-bold font-heading text-dark mb-2">No Students Enrolled in @Model.SelectedCourse.CourseCode Yet</h4>
+                        <p class="text-secondary mx-auto mb-4" style="max-width: 54ch;">
+                            <strong>@Model.SelectedCourse.CourseName</strong> is ready for grading, and students will appear here as soon as they enroll from the Student Portal.
+                        </p>
+                        <div class="d-flex flex-wrap justify-content-center gap-3">
+                            <span class="badge bg-white text-dark border rounded-pill px-3 py-2" style="border-color: var(--color-orange-200) !important;">
+                                <i class="bi bi-clock me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Schedule: @Model.SelectedCourse.ScheduleTime
+                            </span>
+                            <span class="badge bg-white text-dark border rounded-pill px-3 py-2" style="border-color: var(--color-orange-200) !important;">
+                                <i class="bi bi-geo-alt me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> Room: @Model.SelectedCourse.Room
+                            </span>
+                            <span class="badge bg-white text-dark border rounded-pill px-3 py-2" style="border-color: var(--color-orange-200) !important;">
+                                <i class="bi bi-award me-1" style="color: var(--sims-primary);" aria-hidden="true"></i> @Model.SelectedCourse.Credits Credits
+                            </span>
+                        </div>
+                    </section>
+                }
+                else
+                {
+                    <!-- Interactive Spreadsheet Gradebook -->
+                    <form id="gradeSheetForm" asp-controller="Faculty" asp-action="SaveGrades" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="CourseId" value="@Model.SelectedCourse.CourseId" />
+
+                        <div class="glass-card overflow-hidden">
+                            <!-- Table Filter & Auto-Calc Toolbar -->
+                            <div class="p-3 p-md-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-color: var(--color-orange-200) !important; background: rgba(255, 255, 255, 0.7);">
+                                <div class="input-group" style="max-width: 340px;">
+                                    <span class="input-group-text border-end-0 rounded-start-pill ps-3 bg-white" style="border-color: var(--color-orange-200);">
+                                        <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                                    </span>
+                                    <input type="search"
+                                           id="studentSearchInput"
+                                           class="form-control form-control-modern border-start-0 rounded-end-pill"
+                                           placeholder="Filter by student name or code..."
+                                           aria-label="Filter students by name or code" />
+                                </div>
+
+                                <div class="d-flex flex-wrap align-items-center gap-3">
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input" type="checkbox" id="autoCalcGpaToggle" checked>
+                                        <label class="form-check-label small fw-semibold text-secondary" for="autoCalcGpaToggle">
+                                            Live Auto-calculate GPA
+                                        </label>
+                                    </div>
+                                    <span class="badge badge-soft-primary rounded-pill px-3 py-2 small" id="visibleRowCountBadge">
+                                        Showing @Model.StudentGrades.Count of @Model.StudentGrades.Count
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Gradebook Table -->
+                            <div class="table-responsive">
+                                <table class="table table-modern align-middle mb-0" id="gradesTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="min-width: 230px;">Student</th>
+                                            <th class="text-center" style="width: 120px;">Attendance<br><small class="text-muted fw-normal">(0–10)</small></th>
+                                            <th class="text-center" style="width: 120px;">Midterm<br><small class="text-muted fw-normal">(0–30)</small></th>
+                                            <th class="text-center" style="width: 120px;">Assignment<br><small class="text-muted fw-normal">(0–20)</small></th>
+                                            <th class="text-center" style="width: 120px;">Final Exam<br><small class="text-muted fw-normal">(0–40)</small></th>
+                                            <th class="text-center" style="width: 110px;">Total<br><small class="text-muted fw-normal">(/100)</small></th>
+                                            <th class="text-center" style="width: 95px;">Grade</th>
+                                            <th class="text-center" style="width: 115px;">Status</th>
+                                            <th style="min-width: 180px;">Faculty Notes</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (int i = 0; i < Model.StudentGrades.Count; i++)
+                                        {
+                                            var row = Model.StudentGrades[i];
+                                            string gradeBadgeClass = row.LetterGrade switch
+                                            {
+                                                "A+" or "A" or "A-" => "badge-soft-success",
+                                                "B+" or "B" => "badge-soft-primary",
+                                                "C+" or "C" or "D" => "badge-soft-warning",
+                                                "F" => "badge-soft-danger",
+                                                _ => "bg-light text-muted border"
+                                            };
+
+                                            string studentInitial = !string.IsNullOrWhiteSpace(row.StudentFullName)
+                                                ? row.StudentFullName.Substring(0, 1).ToUpperInvariant()
+                                                : "S";
+
+                                            <tr class="grade-row"
+                                                data-index="@i"
+                                                data-search="@($"{row.StudentFullName} {row.StudentCode} {row.StudentEmail}".ToLowerInvariant())">
+                                                <!-- Student Info -->
+                                                <td>
+                                                    <input type="hidden" name="Grades[@i].EnrollmentId" value="@row.EnrollmentId" />
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="brand-icon rounded-circle flex-shrink-0 fw-bold" style="width: 36px; height: 36px; font-size: 0.85rem;" aria-hidden="true">
+                                                            @studentInitial
+                                                        </div>
+                                                        <div class="overflow-hidden">
+                                                            <div class="fw-bold text-dark text-truncate">@row.StudentFullName</div>
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <span class="badge badge-soft-primary small rounded-pill">@row.StudentCode</span>
+                                                                <span class="small text-muted text-truncate d-none d-xl-inline">@row.StudentEmail</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+
+                                                <!-- Attendance (0-10) -->
+                                                <td>
+                                                    <input type="number" step="0.5" min="0" max="10"
+                                                           class="form-control text-center form-control-modern grade-input input-attendance"
+                                                           name="Grades[@i].AttendanceScore"
+                                                           value="@(row.AttendanceScore.HasValue ? row.AttendanceScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           data-initial="@(row.AttendanceScore.HasValue ? row.AttendanceScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           placeholder="0–10"
+                                                           aria-label="Attendance score for @row.StudentFullName" />
+                                                </td>
+
+                                                <!-- Midterm (0-30) -->
+                                                <td>
+                                                    <input type="number" step="0.5" min="0" max="30"
+                                                           class="form-control text-center form-control-modern grade-input input-midterm"
+                                                           name="Grades[@i].MidtermScore"
+                                                           value="@(row.MidtermScore.HasValue ? row.MidtermScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           data-initial="@(row.MidtermScore.HasValue ? row.MidtermScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           placeholder="0–30"
+                                                           aria-label="Midterm score for @row.StudentFullName" />
+                                                </td>
+
+                                                <!-- Assignment (0-20) -->
+                                                <td>
+                                                    <input type="number" step="0.5" min="0" max="20"
+                                                           class="form-control text-center form-control-modern grade-input input-assignment"
+                                                           name="Grades[@i].AssignmentScore"
+                                                           value="@(row.AssignmentScore.HasValue ? row.AssignmentScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           data-initial="@(row.AssignmentScore.HasValue ? row.AssignmentScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           placeholder="0–20"
+                                                           aria-label="Assignment score for @row.StudentFullName" />
+                                                </td>
+
+                                                <!-- Final Exam (0-40) -->
+                                                <td>
+                                                    <input type="number" step="0.5" min="0" max="40"
+                                                           class="form-control text-center form-control-modern grade-input input-final"
+                                                           name="Grades[@i].FinalScore"
+                                                           value="@(row.FinalScore.HasValue ? row.FinalScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           data-initial="@(row.FinalScore.HasValue ? row.FinalScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                                           placeholder="0–40"
+                                                           aria-label="Final exam score for @row.StudentFullName" />
+                                                </td>
+
+                                                <!-- Live Total -->
+                                                <td class="text-center">
+                                                    <span class="fw-extrabold fs-6 cell-total" style="color: var(--sims-primary-text);">
+                                                        @(row.TotalScore.HasValue ? row.TotalScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "--")
+                                                    </span>
+                                                </td>
+
+                                                <!-- Semantic Letter Grade -->
+                                                <td class="text-center">
+                                                    <span class="badge cell-grade @gradeBadgeClass px-3 py-2 rounded-pill fw-bold">
+                                                        @row.LetterGrade
+                                                    </span>
+                                                </td>
+
+                                                <!-- Status -->
+                                                <td class="text-center">
+                                                    <span class="badge cell-status @(row.Status == "Submitted" ? "badge-soft-success" : "badge-soft-warning") rounded-pill px-2 py-1 small">
+                                                        <i class="bi @(row.Status == "Submitted" ? "bi-check2-circle" : "bi-clock") me-1" aria-hidden="true"></i>@row.Status
+                                                    </span>
+                                                </td>
+
+                                                <!-- Faculty Notes -->
+                                                <td>
+                                                    <input type="text" maxlength="300"
+                                                           class="form-control form-control-sm form-control-modern grade-note-input"
+                                                           name="Grades[@i].Note"
+                                                           value="@row.Note"
+                                                           data-initial="@(row.Note ?? "")"
+                                                           placeholder="Feedback or memo..."
+                                                           aria-label="Faculty note for @row.StudentFullName" />
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Sticky Bottom Submit Bar -->
+                            <div class="p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3 border-top position-sticky bottom-0"
+                                 style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important; z-index: 5;">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span id="unsavedCounterBadge" class="badge badge-soft-success rounded-pill px-3 py-2">
+                                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i> All changes saved
+                                    </span>
+                                    <small class="text-muted">
+                                        Saving updates SQL Server grades, recalculates student 4.0 GPAs, and sends notifications.
+                                    </small>
+                                </div>
+                                <button type="submit" class="btn btn-primary-gradient px-4 py-2 rounded-pill fw-bold">
+                                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Save &amp; Notify Students
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                }
+            }
         </main>
     </div>
 </div>
+
+<style>
+    .grade-row.row-dirty {
+        background-color: rgba(249, 115, 22, 0.08) !important;
+        box-shadow: inset 3px 0 0 var(--sims-primary);
+    }
+
+    .grade-input:focus,
+    .grade-note-input:focus {
+        border-color: var(--sims-primary) !important;
+        box-shadow: 0 0 0 0.2rem rgba(249, 115, 22, 0.22) !important;
+    }
+
+    .grade-input:invalid {
+        border-color: var(--sims-danger) !important;
+        box-shadow: 0 0 0 0.2rem rgba(239, 68, 68, 0.2) !important;
+    }
+</style>
 
 @section Scripts {
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             const table = document.getElementById("gradesTable");
             const autoCalcToggle = document.getElementById("autoCalcGpaToggle");
+            const searchInput = document.getElementById("studentSearchInput");
+            const visibleCountBadge = document.getElementById("visibleRowCountBadge");
+            const unsavedBadge = document.getElementById("unsavedCounterBadge");
+
+            if (!table) return;
+
+            const rows = Array.from(table.querySelectorAll("tbody tr.grade-row"));
+
+            function computeLetterGrade(total) {
+                if (total >= 90) return { grade: "A+", cls: "badge-soft-success" };
+                if (total >= 85) return { grade: "A", cls: "badge-soft-success" };
+                if (total >= 80) return { grade: "A-", cls: "badge-soft-success" };
+                if (total >= 75) return { grade: "B+", cls: "badge-soft-primary" };
+                if (total >= 70) return { grade: "B", cls: "badge-soft-primary" };
+                if (total >= 65) return { grade: "C+", cls: "badge-soft-warning" };
+                if (total >= 60) return { grade: "C", cls: "badge-soft-warning" };
+                if (total >= 50) return { grade: "D", cls: "badge-soft-warning" };
+                return { grade: "F", cls: "badge-soft-danger" };
+            }
+
+            function checkRowDirty(row) {
+                const inputs = row.querySelectorAll(".grade-input, .grade-note-input");
+                let isDirty = false;
+                inputs.forEach(inp => {
+                    const initialVal = inp.dataset.initial ?? "";
+                    if (inp.value.trim() !== initialVal.trim()) {
+                        isDirty = true;
+                    }
+                });
+                row.classList.toggle("row-dirty", isDirty);
+                updateUnsavedCounter();
+            }
+
+            function updateUnsavedCounter() {
+                if (!unsavedBadge) return;
+                const dirtyCount = rows.filter(r => r.classList.contains("row-dirty")).length;
+                if (dirtyCount > 0) {
+                    unsavedBadge.className = "badge badge-soft-warning rounded-pill px-3 py-2";
+                    unsavedBadge.innerHTML = `<i class="bi bi-pencil-square me-1" aria-hidden="true"></i> ${dirtyCount} unsaved ${dirtyCount === 1 ? "row" : "rows"}`;
+                } else {
+                    unsavedBadge.className = "badge badge-soft-success rounded-pill px-3 py-2";
+                    unsavedBadge.innerHTML = `<i class="bi bi-check-circle me-1" aria-hidden="true"></i> All changes saved`;
+                }
+            }
 
             function calculateRow(row) {
-                if (!autoCalcToggle.checked) return;
+                if (autoCalcToggle && !autoCalcToggle.checked) return;
 
-                const att = parseFloat(row.querySelector(".input-attendance")?.value) || 0;
-                const mid = parseFloat(row.querySelector(".input-midterm")?.value) || 0;
-                const asg = parseFloat(row.querySelector(".input-assignment")?.value) || 0;
-                const fin = parseFloat(row.querySelector(".input-final")?.value) || 0;
+                const attInput = row.querySelector(".input-attendance");
+                const midInput = row.querySelector(".input-midterm");
+                const asgInput = row.querySelector(".input-assignment");
+                const finInput = row.querySelector(".input-final");
 
-                const total = att + mid + asg + fin;
-                
+                const hasAny = [attInput, midInput, asgInput, finInput].some(i => i && i.value.trim() !== "");
                 const totalCell = row.querySelector(".cell-total");
-                const hiddenTotal = row.querySelector(".input-hidden-total");
                 const gradeBadge = row.querySelector(".cell-grade");
-                const hiddenGrade = row.querySelector(".input-hidden-grade");
+
+                if (!hasAny) {
+                    if (totalCell) totalCell.textContent = "--";
+                    if (gradeBadge) {
+                        gradeBadge.textContent = "N/A";
+                        gradeBadge.className = "badge cell-grade bg-light text-muted border px-3 py-2 rounded-pill fw-bold";
+                    }
+                    return;
+                }
+
+                const att = Math.min(10, Math.max(0, parseFloat(attInput?.value) || 0));
+                const mid = Math.min(30, Math.max(0, parseFloat(midInput?.value) || 0));
+                const asg = Math.min(20, Math.max(0, parseFloat(asgInput?.value) || 0));
+                const fin = Math.min(40, Math.max(0, parseFloat(finInput?.value) || 0));
+                const total = att + mid + asg + fin;
 
                 if (totalCell) totalCell.textContent = total.toFixed(1);
-                if (hiddenTotal) hiddenTotal.value = total.toFixed(1);
-
-                // Compute letter grade
-                let grade = "F";
-                let badgeClass = "badge-soft-danger";
-                if (total >= 90) { grade = "A+"; badgeClass = "badge-soft-success"; }
-                else if (total >= 85) { grade = "A"; badgeClass = "badge-soft-success"; }
-                else if (total >= 80) { grade = "A-"; badgeClass = "badge-soft-success"; }
-                else if (total >= 75) { grade = "B+"; badgeClass = "badge-soft-primary"; }
-                else if (total >= 70) { grade = "B"; badgeClass = "badge-soft-primary"; }
-                else if (total >= 65) { grade = "C+"; badgeClass = "badge-soft-warning"; }
-                else if (total >= 60) { grade = "C"; badgeClass = "badge-soft-warning"; }
-
                 if (gradeBadge) {
+                    const { grade, cls } = computeLetterGrade(total);
                     gradeBadge.textContent = grade;
-                    gradeBadge.className = `badge cell-grade ${badgeClass} px-3 py-2 rounded-pill fw-bold`;
+                    gradeBadge.className = `badge cell-grade ${cls} px-3 py-2 rounded-pill fw-bold`;
                 }
-                if (hiddenGrade) hiddenGrade.value = grade;
             }
 
             table.addEventListener("input", function (e) {
-                if (e.target.matches("input[type='number']")) {
-                    const row = e.target.closest("tr");
-                    if (row) calculateRow(row);
+                const row = e.target.closest("tr.grade-row");
+                if (!row) return;
+                if (e.target.matches(".grade-input")) {
+                    calculateRow(row);
                 }
+                checkRowDirty(row);
             });
+
+            if (autoCalcToggle) {
+                autoCalcToggle.addEventListener("change", function () {
+                    if (autoCalcToggle.checked) {
+                        rows.forEach(calculateRow);
+                    }
+                });
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener("input", function () {
+                    const term = searchInput.value.trim().toLowerCase();
+                    let visible = 0;
+                    rows.forEach(row => {
+                        const haystack = row.dataset.search || "";
+                        const match = !term || haystack.includes(term);
+                        row.classList.toggle("d-none", !match);
+                        if (match) visible++;
+                    });
+                    if (visibleCountBadge) {
+                        visibleCountBadge.textContent = `Showing ${visible} of ${rows.length}`;
+                    }
+                });
+            }
         });
     </script>
 }

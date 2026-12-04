@@ -56,9 +56,42 @@ namespace SIMS.Services.Implementations
                 })
                 .ToListAsync();
 
+            var facultiesList = await _context.Faculties.AsNoTracking()
+                .Include(f => f.AssignedCourses)
+                .OrderBy(f => f.FacultyName)
+                .Select(f => new FacultyRecordItemViewModel
+                {
+                    FacultyId = f.FacultyId,
+                    FacultyName = f.FacultyName,
+                    Email = f.Email,
+                    Department = f.Department,
+                    AssignedCoursesCount = f.AssignedCourses.Count,
+                    AssignedCourseCodes = f.AssignedCourses
+                        .OrderBy(c => c.CourseCode)
+                        .Select(c => c.CourseCode)
+                        .ToList()
+                })
+                .ToListAsync();
+
+            var coursesList = await _context.Courses.AsNoTracking()
+                .Include(c => c.Faculty)
+                .Include(c => c.Enrollments)
+                .OrderBy(c => c.CourseCode)
+                .Select(c => new AdminCourseOptionViewModel
+                {
+                    CourseId = c.CourseId,
+                    CourseCode = c.CourseCode,
+                    CourseName = c.CourseName,
+                    Credits = c.Credits,
+                    FacultyId = c.FacultyId,
+                    AssignedFacultyName = c.Faculty != null ? c.Faculty.FacultyName : "Unassigned",
+                    EnrolledCount = c.Enrollments.Count
+                })
+                .ToListAsync();
+
             var totalStudents = await _context.Students.CountAsync();
-            var totalFaculty = await _context.Faculties.CountAsync();
-            var activeCourses = await _context.Courses.CountAsync();
+            var totalFaculty = facultiesList.Count;
+            var activeCourses = coursesList.Count;
             var averageGpa = totalStudents > 0
                 ? Math.Round(await _context.Students.AverageAsync(s => s.Gpa), 2)
                 : 0.0;
@@ -91,6 +124,8 @@ namespace SIMS.Services.Implementations
                 SelectedProgramFilter = programFilter ?? "All",
                 SelectedStatusFilter = statusFilter ?? "All",
                 Students = studentsList,
+                Faculties = facultiesList,
+                Courses = coursesList,
                 AuditLogs = auditLogs,
                 NewStudent = new CreateStudentInputModel(),
                 NewFaculty = new CreateFacultyInputModel()
@@ -142,22 +177,31 @@ namespace SIMS.Services.Implementations
             return result > 0;
         }
 
-        public async Task<bool> CreateFacultyAsync(CreateFacultyInputModel input)
+        public async Task<(bool Success, string Message)> CreateFacultyAsync(CreateFacultyInputModel input)
         {
             if (input == null || string.IsNullOrWhiteSpace(input.FacultyName) || string.IsNullOrWhiteSpace(input.Email))
             {
-                return false;
+                return (false, "Faculty Name and Institutional Email are required.");
             }
 
-            var email = input.Email.Trim().ToLowerInvariant();
-            var exists = await _context.Faculties.AnyAsync(f => f.Email.ToLower() == email);
-            if (exists)
+            if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 6)
             {
-                return false;
+                return (false, "Password must be at least 6 characters long.");
             }
 
-            var rawPassword = string.IsNullOrWhiteSpace(input.Password) ? "faculty123" : input.Password;
-            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(rawPassword, 11);
+            var normalizedEmail = input.Email.Trim().ToLowerInvariant();
+
+            // Check email uniqueness across Faculties, Students, and SystemAdmins
+            var existsInFaculties = await _context.Faculties.AnyAsync(f => f.Email.ToLower() == normalizedEmail);
+            var existsInStudents = await _context.Students.AnyAsync(s => s.Email.ToLower() == normalizedEmail);
+            var existsInAdmins = await _context.SystemAdmins.AnyAsync(a => a.Email.ToLower() == normalizedEmail);
+
+            if (existsInFaculties || existsInStudents || existsInAdmins)
+            {
+                return (false, $"The email '{input.Email.Trim()}' is already registered in SIMS.");
+            }
+
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(input.Password, 11);
 
             var faculty = new Faculty
             {
@@ -172,20 +216,87 @@ namespace SIMS.Services.Implementations
 
             await _context.Faculties.AddAsync(faculty);
 
+            int assignedCount = 0;
+            if (input.AssignedCourseIds != null && input.AssignedCourseIds.Any())
+            {
+                var coursesToAssign = await _context.Courses
+                    .Where(c => input.AssignedCourseIds.Contains(c.CourseId))
+                    .ToListAsync();
+
+                foreach (var course in coursesToAssign)
+                {
+                    course.FacultyId = faculty.FacultyId;
+                    assignedCount++;
+                }
+            }
+
             var audit = new AuditLog
             {
                 Id = Guid.NewGuid(),
                 Action = "New Faculty Created",
                 PerformedBy = "System Administrator",
                 Role = "Admin",
-                TargetEntity = $"Faculty: {faculty.FacultyName} ({faculty.Email})",
+                TargetEntity = assignedCount > 0
+                    ? $"Faculty: {faculty.FacultyName} ({faculty.Email}) | {assignedCount} course(s) assigned"
+                    : $"Faculty: {faculty.FacultyName} ({faculty.Email})",
                 Timestamp = DateTime.UtcNow,
                 Severity = "Info"
             };
             await _context.AuditLogs.AddAsync(audit);
 
-            var result = await _context.SaveChangesAsync();
-            return result > 0;
+            await _context.SaveChangesAsync();
+
+            var msg = assignedCount > 0
+                ? $"Faculty account for {faculty.FacultyName} created with {assignedCount} assigned course(s)! They can now log in under Academic."
+                : $"Faculty account for {faculty.FacultyName} created! They can now log in under Academic.";
+            return (true, msg);
+        }
+
+        public async Task<(bool Success, string Message)> AssignCourseToFacultyAsync(AssignCourseInputModel input)
+        {
+            if (input == null || input.CourseId == Guid.Empty)
+            {
+                return (false, "Invalid course selection.");
+            }
+
+            var course = await _context.Courses.FindAsync(input.CourseId);
+            if (course == null)
+            {
+                return (false, "Selected course could not be found.");
+            }
+
+            string targetFacultyName = "Unassigned";
+            if (input.FacultyId.HasValue && input.FacultyId.Value != Guid.Empty)
+            {
+                var faculty = await _context.Faculties.AsNoTracking()
+                    .FirstOrDefaultAsync(f => f.FacultyId == input.FacultyId.Value);
+                if (faculty == null)
+                {
+                    return (false, "Selected faculty member could not be found.");
+                }
+
+                course.FacultyId = faculty.FacultyId;
+                targetFacultyName = faculty.FacultyName;
+            }
+            else
+            {
+                course.FacultyId = null;
+            }
+
+            var audit = new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = "Course Instructor Updated",
+                PerformedBy = "System Administrator",
+                Role = "Admin",
+                TargetEntity = $"Course: {course.CourseCode} -> {targetFacultyName}",
+                Timestamp = DateTime.UtcNow,
+                Severity = "Info"
+            };
+            await _context.AuditLogs.AddAsync(audit);
+
+            await _context.SaveChangesAsync();
+            return (true, $"Course {course.CourseCode} ({course.CourseName}) assigned to {targetFacultyName}.");
         }
 
         public async Task<bool> DeleteStudentAsync(Guid id)

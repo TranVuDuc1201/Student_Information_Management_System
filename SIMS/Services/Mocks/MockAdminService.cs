@@ -200,11 +200,11 @@ namespace SIMS.Services.Mocks
             return Task.FromResult(true);
         }
 
-        public Task<bool> CreateFacultyAsync(CreateFacultyInputModel input)
+        public Task<(bool Success, string Message)> CreateFacultyAsync(CreateFacultyInputModel input)
         {
             if (string.IsNullOrWhiteSpace(input.FacultyName) || string.IsNullOrWhiteSpace(input.Email))
             {
-                return Task.FromResult(false);
+                return Task.FromResult((false, "Faculty Name and Email are required."));
             }
 
             _auditLogs.Insert(0, new SystemAuditLogViewModel
@@ -219,7 +219,12 @@ namespace SIMS.Services.Mocks
                 Severity = "Info"
             });
 
-            return Task.FromResult(true);
+            return Task.FromResult((true, $"Faculty {input.FacultyName} created."));
+        }
+
+        public Task<(bool Success, string Message)> AssignCourseToFacultyAsync(AssignCourseInputModel input)
+        {
+            return Task.FromResult((true, "Course assignment updated."));
         }
 
         public Task<bool> DeleteStudentAsync(Guid id)
