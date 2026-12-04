@@ -59,6 +59,8 @@ namespace SIMS.Models.ViewModels
         public string CourseCode { get; set; } = string.Empty;
         public string CourseName { get; set; } = string.Empty;
         public int Credits { get; set; }
+        public string ScheduleTime { get; set; } = string.Empty;
+        public string Room { get; set; } = string.Empty;
         public Guid? FacultyId { get; set; }
         public string AssignedFacultyName { get; set; } = "Unassigned";
         public int EnrolledCount { get; set; }

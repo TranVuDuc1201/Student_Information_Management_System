@@ -392,7 +392,17 @@
                                 <h5 class="fw-bold font-heading m-0 text-dark">Course Instructor Assignments</h5>
                                 <small class="text-muted">Assign or reassign courses to any registered faculty member</small>
                             </div>
-                            <span class="badge badge-soft-warning rounded-pill px-3 py-1">@Model.Courses.Count Courses</span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="badge badge-soft-warning rounded-pill px-3 py-1">
+        @Model.Courses.Count Courses
+    </span>
+    <button type="button"
+            class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-bold"
+            data-bs-toggle="modal"
+            data-bs-target="#newCourseModal">
+        <i class="bi bi-plus-lg me-1"></i> New Course
+    </button>
+</div>
                         </div>
 
                         <div class="table-responsive">
@@ -437,7 +447,14 @@
                                                     <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold flex-shrink-0">
                                                         Assign
                                                     </button>
-                                                </form>
+                                                <button type="button"
+        class="btn btn-sm btn-outline-primary rounded-pill"
+        data-bs-toggle="modal"
+        data-bs-target="#editCourseModal-@course.CourseId"
+        title="Edit Course">
+    <i class="bi bi-pencil-fill"></i> Edit
+</button>
+</form>
                                             </td>
                                         </tr>
                                     }
@@ -450,6 +467,8 @@
         </main>
     </div>
 </div>
+
+<partial name="_CourseModals" model="Model" />
 
 <!-- Modal: Add Student -->
 <div class="modal fade" id="addStudentModal" tabindex="-1" aria-labelledby="addStudentModalLabel" aria-hidden="true">

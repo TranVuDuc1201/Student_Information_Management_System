@@ -10,7 +10,7 @@ using SIMS.Services.Interfaces;
 
 namespace SIMS.Services.Implementations
 {
-    public class SqlAdminService : IAdminService
+   public partial class SqlAdminService : IAdminService
     {
         private readonly SimsDbContext _context;
 
@@ -83,6 +83,8 @@ namespace SIMS.Services.Implementations
                     CourseCode = c.CourseCode,
                     CourseName = c.CourseName,
                     Credits = c.Credits,
+                    ScheduleTime = c.ScheduleTime,
+                    Room = c.Room,
                     FacultyId = c.FacultyId,
                     AssignedFacultyName = c.Faculty != null ? c.Faculty.FacultyName : "Unassigned",
                     EnrolledCount = c.Enrollments.Count

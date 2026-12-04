@@ -9,6 +9,10 @@ namespace SIMS.Services.Mocks
 {
     public class MockAdminService : IAdminService
     {
+        public Task<(bool Success, string Message)> CreateCourseAsync(CreateCourseInputModel input, string performedBy) => Task.FromResult((false, "Course creation is not supported in mock mode."));
+
+        public Task<(bool Success, string Message)> UpdateCourseAsync(UpdateCourseInputModel input, string performedBy) => Task.FromResult((false, "Course updating is not supported in mock mode."));
+
         private static readonly List<StudentRecordItemViewModel> _students = new()
         {
             new StudentRecordItemViewModel
