@@ -1,32 +1,126 @@
-@model ErrorViewModel
+@model SIMS.Models.ErrorViewModel
 @{
-    ViewData["Title"] = "Error - SIMS";
+    ViewData["Title"] = "System Error - SIMS";
 }
 
-<div class="row justify-content-center py-5">
-    <div class="col-12 col-md-8 col-lg-6">
-        <div class="glass-card p-4 p-md-5 text-center">
-            <div class="stat-icon badge-soft-danger mx-auto mb-3" style="width: 64px; height: 64px; font-size: 2rem;">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-            </div>
-            <h2 class="fw-bold font-heading mb-2 text-dark">An Error Occurred</h2>
-            <p class="text-secondary mb-4">
-                We encountered an unexpected issue while processing your request. Please try again or return to the main portal.
-            </p>
+<div class="container py-5">
+    <div class="row justify-content-center align-items-center"
+         style="min-height: 65vh;">
 
-            @if (Model.ShowRequestId)
-            {
-                <div class="p-3 rounded-4 mb-4 text-start" style="background: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
-                    <div class="small text-muted mb-1">Request Tracking ID</div>
-                    <code class="fw-bold" style="color: var(--sims-primary-text);">@Model.RequestId</code>
+        <div class="col-12 col-md-9 col-lg-7 col-xl-6">
+
+            <div class="glass-card p-4 p-md-5 text-center"
+                 style="border-radius: 20px;">
+
+                <!-- Error Icon -->
+                <div class="mx-auto mb-4 d-flex align-items-center justify-content-center rounded-circle"
+                     style="
+                        width: 76px;
+                        height: 76px;
+                        background: #FFF1E8;
+                        color: #D9480F;
+                        border: 1px solid #FFD8BF;
+                     ">
+                    <i class="bi bi-exclamation-triangle-fill"
+                       style="font-size: 2rem;"></i>
                 </div>
-            }
 
-            <div class="d-flex justify-content-center gap-2">
-                <a asp-controller="Auth" asp-action="Login" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
-                    <i class="bi bi-house-door-fill me-1"></i> Return to Sign In
-                </a>
+                <!-- Error Status -->
+                <div class="mb-3">
+                    <span class="badge rounded-pill px-3 py-2"
+                          style="
+                            background: #FFF1E8;
+                            color: #C2410C;
+                            font-weight: 600;
+                          ">
+                        SYSTEM ERROR
+                    </span>
+                </div>
+
+                <!-- Heading -->
+                <h2 class="fw-bold font-heading text-dark mb-3">
+                    Something Went Wrong
+                </h2>
+
+                <p class="text-secondary mb-4"
+                   style="line-height: 1.7;">
+                    We are sorry, but the system could not complete
+                    your request. Please try again later or return
+                    to the SIMS portal.
+                </p>
+
+                <!-- Request Information -->
+                @if (Model?.ShowRequestId == true)
+                {
+                    <div class="text-start p-3 rounded-3 mb-4"
+                         style="
+                            background: #FFF8F1;
+                            border: 1px solid #FFE0C2;
+                         ">
+
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-info-circle-fill me-2"
+                               style="color: #EA580C;"></i>
+
+                            <span class="fw-semibold text-dark">
+                                Error Tracking Information
+                            </span>
+                        </div>
+
+                        <div class="small text-secondary mb-1">
+                            Request ID
+                        </div>
+
+                        <code class="fw-semibold text-break"
+                              style="color: #C2410C;">
+                            @Model.RequestId
+                        </code>
+
+                        <p class="small text-secondary mt-2 mb-0">
+                            Please provide this ID to the support
+                            team if you need further assistance.
+                        </p>
+                    </div>
+                }
+
+                <!-- Actions -->
+                <div class="d-flex flex-column flex-sm-row
+                            justify-content-center gap-2">
+
+                    <a asp-controller="Auth"
+                       asp-action="Login"
+                       class="btn btn-primary-gradient rounded-pill
+                              px-4 py-2 fw-semibold">
+
+                        <i class="bi bi-house-door-fill me-2"></i>
+                        Return to Sign In
+                    </a>
+
+                    <button type="button"
+                            onclick="window.location.reload()"
+                            class="btn btn-light rounded-pill
+                                   px-4 py-2 fw-semibold"
+                            style="border: 1px solid #E5E7EB;">
+
+                        <i class="bi bi-arrow-clockwise me-2"></i>
+                        Try Again
+                    </button>
+
+                </div>
+
+                <!-- Footer -->
+                <div class="mt-4 pt-3"
+                     style="border-top: 1px solid #F1F1F1;">
+
+                    <span class="small text-secondary">
+                        <i class="bi bi-shield-check me-1"></i>
+                        SIMS - Student Information Management System
+                    </span>
+
+                </div>
+
             </div>
+
         </div>
     </div>
 </div>

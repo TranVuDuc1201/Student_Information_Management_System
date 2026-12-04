@@ -12,7 +12,7 @@ using SIMS.Services.Interfaces;
 namespace SIMS.Controllers
 {
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public class AuthController : Controller
+    public partial class AuthController : Controller
     {
         private readonly IAuthService _authService;
 
