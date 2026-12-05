@@ -393,7 +393,7 @@ namespace SIMS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MarkNotificationsRead()
+        public async Task<IActionResult> MarkNotificationsRead(bool returnToDashboard = false)
         {
             var userIdentifier = GetUserIdentifier();
             if (string.IsNullOrEmpty(userIdentifier))
@@ -405,6 +405,11 @@ namespace SIMS.Controllers
             TempData["SuccessMessage"] = markedCount > 0
                 ? $"Marked {markedCount} {(markedCount == 1 ? "notification" : "notifications")} as read."
                 : "All notifications are already read.";
+
+            if (returnToDashboard)
+            {
+                return RedirectToAction(nameof(Index));
+            }
 
             return RedirectToAction(nameof(Settings), new { tab = "notifications" });
         }

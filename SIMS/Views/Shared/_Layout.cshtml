@@ -1,11 +1,12 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SIMS (Student Information Management System)</title>
-    
-    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,74 +14,372 @@
     <!-- Bootstrap 5 & Bootstrap Icons -->
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    
-    <!-- Custom Modern & Glassmorphism Stylesheet -->
+
+    <!-- Custom Stylesheet -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/SIMS.styles.css" asp-append-version="true" />
 </head>
+
 <body class="sims-body">
+
     @if ((bool?)ViewData["HideNav"] != true)
     {
         <header class="sticky-top">
             <nav class="navbar navbar-expand-lg glass-nav border-bottom">
                 <div class="container-fluid px-lg-4">
-                    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" asp-area="" asp-controller="Auth" asp-action="Login">
+
+                    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold"
+                       asp-area=""
+                       asp-controller="Auth"
+                       asp-action="Login">
+
                         <div class="brand-icon">
                             <i class="bi bi-mortarboard-fill text-white"></i>
                         </div>
-                        <span class="gradient-text fw-extrabold tracking-tight">SIMS</span>
+
+                        <span class="gradient-text fw-extrabold tracking-tight">
+                            SIMS
+                        </span>
                     </a>
-                    
-                    <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#simsNavbar" aria-controls="simsNavbar"
-                            aria-expanded="false" aria-label="Toggle navigation">
+
+                    <button class="navbar-toggler border-0 shadow-none"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#simsNavbar"
+                            aria-controls="simsNavbar"
+                            aria-expanded="false"
+                            aria-label="Toggle navigation">
+
                         <i class="bi bi-list fs-2 text-primary"></i>
                     </button>
-                    
+
                     <div class="collapse navbar-collapse" id="simsNavbar">
+
                         <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
                             <!-- Demo navigation links removed -->
                         </ul>
-                        
+
                         <div class="d-flex align-items-center gap-2">
-                            <a class="btn btn-primary-gradient px-3 py-2 rounded-pill fw-semibold text-white d-flex align-items-center gap-2" asp-controller="Auth" asp-action="Login">
+                            <a class="btn btn-primary-gradient px-3 py-2 rounded-pill fw-semibold text-white d-flex align-items-center gap-2"
+                               asp-controller="Auth"
+                               asp-action="Login">
+
                                 <i class="bi bi-box-arrow-in-right"></i>
                                 <span>Sign In</span>
                             </a>
                         </div>
+
                     </div>
                 </div>
             </nav>
         </header>
     }
 
-    <main role="main" class="@((bool?)ViewData["FluidLayout"] == true ? "p-0" : "container-fluid px-lg-4 py-4")">
+    <!-- Main Content -->
+    <main role="main"
+          class="@((bool?)ViewData["FluidLayout"] == true ? "p-0" : "container-fluid px-lg-4 py-4")">
+
         @RenderBody()
+
     </main>
 
     @if ((bool?)ViewData["HideFooter"] != true)
     {
+        <!-- Responsive Footer -->
         <footer class="footer-modern py-3 mt-auto">
-            <div class="container-fluid px-lg-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 text-muted small">
-                <div>
-                    &copy; 2026 <strong class="text-dark">SIMS</strong> &bull; Applied Programming & Design Principles
+
+            <div class="container-fluid px-3 px-lg-4
+                        d-flex flex-column flex-lg-row
+                        justify-content-between
+                        align-items-center gap-3
+                        text-muted small">
+
+                <!-- Copyright -->
+                <div class="text-center text-lg-start">
+                    &copy; @DateTime.Now.Year
+                    <strong class="text-dark">SIMS</strong>
+
+                    <span class="d-none d-md-inline">
+                        &bull;
+                    </span>
+
+                    <span class="d-block d-md-inline">
+                        Applied Programming &amp; Design Principles
+                    </span>
                 </div>
-                <div class="d-flex gap-3">
-                    <a href="#" class="text-decoration-none text-muted">Privacy Policy</a>
-                    <span>&bull;</span>
-                    <a href="#" class="text-decoration-none text-muted">Terms of Service</a>
-                    <span>&bull;</span>
-                    <span class="badge badge-soft-primary rounded-pill">.NET 10.0 LTS</span>
+
+                <!-- Footer Links -->
+                <div class="d-flex flex-wrap align-items-center
+                            justify-content-center gap-2 gap-md-3">
+
+                    <button type="button"
+                            class="btn btn-link p-0 small text-muted text-decoration-none"
+                            data-bs-toggle="modal"
+                            data-bs-target="#privacyPolicyModal">
+
+                        <i class="bi bi-shield-lock me-1"></i>
+                        Privacy Policy
+                    </button>
+
+                    <span class="d-none d-sm-inline">
+                        &bull;
+                    </span>
+
+                    <button type="button"
+                            class="btn btn-link p-0 small text-muted text-decoration-none"
+                            data-bs-toggle="modal"
+                            data-bs-target="#termsOfServiceModal">
+
+                        <i class="bi bi-file-earmark-text me-1"></i>
+                        Terms of Service
+                    </button>
+
+                    <span class="d-none d-sm-inline">
+                        &bull;
+                    </span>
+
+                    <span class="badge badge-soft-primary rounded-pill">
+                        .NET 10.0 LTS
+                    </span>
+
                 </div>
             </div>
         </footer>
+
+        <!-- Privacy Policy Modal -->
+        <div class="modal fade"
+             id="privacyPolicyModal"
+             tabindex="-1"
+             aria-labelledby="privacyPolicyLabel"
+             aria-hidden="true">
+
+            <div class="modal-dialog modal-dialog-centered
+                        modal-dialog-scrollable modal-lg">
+
+                <div class="modal-content rounded-4 shadow border-0">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold"
+                            id="privacyPolicyLabel">
+
+                            <i class="bi bi-shield-lock me-2 text-primary"></i>
+                            Privacy Policy
+                        </h5>
+
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="Close">
+                        </button>
+                    </div>
+
+                    <div class="modal-body p-4">
+
+                        <p class="text-secondary">
+                            The Student Information Management System
+                            (SIMS) is an academic project designed
+                            to manage student and educational information.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            1. Information Collection
+                        </h6>
+
+                        <p>
+                            The system may process student profiles,
+                            academic records, course registrations,
+                            attendance and account information.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            2. Use of Information
+                        </h6>
+
+                        <p>
+                            Information is intended to support academic
+                            management, course registration and student
+                            services.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            3. Data Protection
+                        </h6>
+
+                        <p>
+                            Users should protect their login credentials
+                            and avoid sharing personal information
+                            with unauthorized individuals.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            4. Access to Information
+                        </h6>
+
+                        <p>
+                            Access to academic information should be
+                            limited according to assigned user roles
+                            and permissions.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            5. Contact and Support
+                        </h6>
+
+                        <p>
+                            Users should contact the system administrator
+                            for questions related to their information.
+                        </p>
+
+                        <div class="alert alert-light border mb-0">
+                            <i class="bi bi-info-circle me-2"></i>
+                            This notice is intended for the SIMS
+                            academic project.
+                        </div>
+
+                    </div>
+
+                    <div class="modal-footer">
+
+                        <button type="button"
+                                class="btn btn-primary-gradient
+                                       rounded-pill px-4"
+                                data-bs-dismiss="modal">
+
+                            <i class="bi bi-check-lg me-1"></i>
+                            Close
+                        </button>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Terms of Service Modal -->
+        <div class="modal fade"
+             id="termsOfServiceModal"
+             tabindex="-1"
+             aria-labelledby="termsOfServiceLabel"
+             aria-hidden="true">
+
+            <div class="modal-dialog modal-dialog-centered
+                        modal-dialog-scrollable modal-lg">
+
+                <div class="modal-content rounded-4 shadow border-0">
+
+                    <div class="modal-header">
+
+                        <h5 class="modal-title fw-bold"
+                            id="termsOfServiceLabel">
+
+                            <i class="bi bi-file-earmark-text me-2 text-primary"></i>
+                            Terms of Service
+                        </h5>
+
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="Close">
+                        </button>
+
+                    </div>
+
+                    <div class="modal-body p-4">
+
+                        <p class="text-secondary">
+                            These terms describe the expected use of
+                            the Student Information Management System.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            1. Acceptable Use
+                        </h6>
+
+                        <p>
+                            SIMS should be used for authorized academic
+                            and educational purposes.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            2. Account Responsibility
+                        </h6>
+
+                        <p>
+                            Users are responsible for protecting their
+                            accounts and keeping login credentials
+                            confidential.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            3. User Permissions
+                        </h6>
+
+                        <p>
+                            Users must not attempt to access features
+                            or information outside their assigned roles.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            4. Academic Information
+                        </h6>
+
+                        <p>
+                            Users must not intentionally modify,
+                            damage or misuse academic records.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            5. System Availability
+                        </h6>
+
+                        <p>
+                            The system may be temporarily unavailable
+                            during development, maintenance or updates.
+                        </p>
+
+                        <h6 class="fw-bold">
+                            6. Support
+                        </h6>
+
+                        <p>
+                            Technical issues should be reported to
+                            the system administrator.
+                        </p>
+
+                        <div class="alert alert-light border mb-0">
+                            <i class="bi bi-mortarboard me-2"></i>
+                            SIMS is developed as an academic project
+                            for Applied Programming &amp; Design Principles.
+                        </div>
+
+                    </div>
+
+                    <div class="modal-footer">
+
+                        <button type="button"
+                                class="btn btn-primary-gradient
+                                       rounded-pill px-4"
+                                data-bs-dismiss="modal">
+
+                            <i class="bi bi-check-lg me-1"></i>
+                            Close
+                        </button>
+
+                    </div>
+                </div>
+            </div>
+        </div>
     }
 
     <!-- Core Scripts -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
     <!-- Chart.js for portals -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
+
     @await RenderSectionAsync("Scripts", required: false)
+
 </body>
 </html>
