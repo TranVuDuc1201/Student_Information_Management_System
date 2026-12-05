@@ -107,7 +107,7 @@ namespace SIMS.Services.Implementations
                     string letterGrade = totalScore.HasValue
                         ? (!string.IsNullOrWhiteSpace(e.LetterGrade) && e.Status == "Submitted"
                             ? e.LetterGrade
-                            : GetLetterGrade(totalScore.Value))
+                            : GradingHelper.GetLetterGrade(totalScore.Value))
                         : "N/A";
 
                     return new FacultyStudentGradeRowViewModel
@@ -139,7 +139,10 @@ namespace SIMS.Services.Implementations
             if (gradedRows.Any())
             {
                 vm.ClassAverageScore = Math.Round(gradedRows.Average(r => r.TotalScore!.Value), 1);
-                vm.ClassAverageGpa = Math.Round(gradedRows.Average(r => ComputeGradePoint4Scale(r.LetterGrade, r.TotalScore)), 2);
+                vm.ClassAverageGpa = Math.Round(
+                    gradedRows.Average(r =>
+                        GradingHelper.ComputeGradePoint4Scale(r.LetterGrade, r.TotalScore)),
+                    2);
 
                 int passedCount = gradedRows.Count(r => r.TotalScore!.Value >= 50.0 && !string.Equals(r.LetterGrade, "F", StringComparison.OrdinalIgnoreCase));
                 vm.PassRatePercentage = Math.Round((double)passedCount / gradedRows.Count * 100.0, 1);
@@ -234,7 +237,7 @@ namespace SIMS.Services.Implementations
                 double asg = Math.Round(entry.AssignmentScore ?? 0, 2);
                 double fin = Math.Round(entry.FinalScore ?? 0, 2);
                 double total = Math.Round(att + mid + asg + fin, 2);
-                string letter = GetLetterGrade(total);
+                string letter = GradingHelper.GetLetterGrade(total);
 
                 enrollment.AttendanceScore = entry.AttendanceScore.HasValue ? att : null;
                 enrollment.MidtermScore = entry.MidtermScore.HasValue ? mid : null;
@@ -286,7 +289,7 @@ namespace SIMS.Services.Implementations
                     }
 
                     int credits = enr.Course?.Credits > 0 ? enr.Course.Credits : 3;
-                    double gp = ComputeGradePoint4Scale(enr.LetterGrade, enr.TotalScore);
+                    double gp = GradingHelper.ComputeGradePoint4Scale(enr.LetterGrade, enr.TotalScore);
                     weightedPoints += gp * credits;
                     totalCredits += credits;
                 }
@@ -337,17 +340,17 @@ namespace SIMS.Services.Implementations
             foreach (var e in course.Enrollments.Where(x => x.Student != null).OrderBy(x => x.Student.StudentCode))
             {
                 sb.AppendLine(string.Join(",",
-                    EscapeCsvField(e.Student.StudentCode),
-                    EscapeCsvField(e.Student.FullName),
-                    EscapeCsvField(e.Student.Email),
+                    CsvExportHelper.EscapeCsvField(e.Student.StudentCode),
+                    CsvExportHelper.EscapeCsvField(e.Student.FullName),
+                    CsvExportHelper.EscapeCsvField(e.Student.Email),
                     e.AttendanceScore.HasValue ? e.AttendanceScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
                     e.MidtermScore.HasValue ? e.MidtermScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
                     e.AssignmentScore.HasValue ? e.AssignmentScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
                     e.FinalScore.HasValue ? e.FinalScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
                     e.TotalScore.HasValue ? e.TotalScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
-                    EscapeCsvField(e.TotalScore.HasValue ? e.LetterGrade : "N/A"),
-                    EscapeCsvField(e.Status),
-                    EscapeCsvField(e.Note)));
+                    CsvExportHelper.EscapeCsvField(e.TotalScore.HasValue ? e.LetterGrade : "N/A"),
+                    CsvExportHelper.EscapeCsvField(e.Status),
+                    CsvExportHelper.EscapeCsvField(e.Note)));
             }
 
             var utf8Bom = Encoding.UTF8.GetPreamble();
@@ -684,58 +687,5 @@ namespace SIMS.Services.Implementations
             return faculty;
         }
 
-        private static string GetLetterGrade(double score)
-        {
-            return score switch
-            {
-                >= 90 => "A+",
-                >= 85 => "A",
-                >= 80 => "A-",
-                >= 75 => "B+",
-                >= 70 => "B",
-                >= 65 => "C+",
-                >= 60 => "C",
-                >= 50 => "D",
-                _ => "F"
-            };
-        }
-
-        private static double ComputeGradePoint4Scale(string? letterGrade, double? totalScore)
-        {
-            var normalized = (letterGrade ?? string.Empty).Trim().ToUpperInvariant();
-            return normalized switch
-            {
-                "A+" or "A" => 4.0,
-                "A-" => 3.7,
-                "B+" => 3.3,
-                "B" => 3.0,
-                "B-" => 2.7,
-                "C+" => 2.3,
-                "C" => 2.0,
-                "C-" => 1.7,
-                "D+" => 1.3,
-                "D" => 1.0,
-                "F" => 0.0,
-                _ => totalScore.HasValue ? ComputeGradePoint4Scale(GetLetterGrade(totalScore.Value), null) : 0.0
-            };
-        }
-
-        private static string EscapeCsvField(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return string.Empty;
-
-            var sanitized = value;
-            if (sanitized.StartsWith("=") || sanitized.StartsWith("+") || sanitized.StartsWith("-") || sanitized.StartsWith("@"))
-            {
-                sanitized = "'" + sanitized;
-            }
-
-            if (sanitized.Contains(',') || sanitized.Contains('"') || sanitized.Contains('\n') || sanitized.Contains('\r'))
-            {
-                return $"\"{sanitized.Replace("\"", "\"\"")}\"";
-            }
-
-            return sanitized;
-        }
     }
 }

@@ -526,10 +526,10 @@ namespace SIMS.Services.Implementations
 
                     string letterGrade = !string.IsNullOrWhiteSpace(enrollment.LetterGrade) && !string.Equals(enrollment.LetterGrade, "N/A", StringComparison.OrdinalIgnoreCase)
                         ? enrollment.LetterGrade.Trim().ToUpperInvariant()
-                        : (enrollment.TotalScore.HasValue ? DeriveLetterGrade(enrollment.TotalScore.Value) : "N/A");
+                        : (enrollment.TotalScore.HasValue ? GradingHelper.GetLetterGrade(enrollment.TotalScore.Value) : "N/A");
 
                     double? gradePoint = isGraded
-                        ? ComputeGradePoint4Scale(letterGrade, enrollment.TotalScore)
+                        ? GradingHelper.ComputeGradePoint4Scale(letterGrade, enrollment.TotalScore)
                         : null;
 
                     bool isPassed = isGraded && gradePoint.HasValue && gradePoint.Value >= 1.0;
@@ -551,7 +551,7 @@ namespace SIMS.Services.Implementations
                             scoredCount++;
                         }
 
-                        var tier = GetGradeTier(letterGrade, enrollment.TotalScore);
+                        var tier = GradingHelper.GetGradeTier(letterGrade, enrollment.TotalScore);
                         distribution[tier]++;
                     }
                     else
@@ -681,12 +681,12 @@ namespace SIMS.Services.Implementations
 
             var sb = new StringBuilder();
             sb.AppendLine("SIMS Official Academic Transcript Export");
-            sb.AppendLine($"Student Name,{EscapeCsvField(data.FullName)}");
-            sb.AppendLine($"Student Code,{EscapeCsvField(data.StudentCode)}");
-            sb.AppendLine($"Email,{EscapeCsvField(data.Email)}");
-            sb.AppendLine($"Program,{EscapeCsvField(data.MajorProgram)}");
+            sb.AppendLine($"Student Name,{CsvExportHelper.EscapeCsvField(data.FullName)}");
+            sb.AppendLine($"Student Code,{CsvExportHelper.EscapeCsvField(data.StudentCode)}");
+            sb.AppendLine($"Email,{CsvExportHelper.EscapeCsvField(data.Email)}");
+            sb.AppendLine($"Program,{CsvExportHelper.EscapeCsvField(data.MajorProgram)}");
             sb.AppendLine($"Cumulative GPA,{data.CumulativeGpa.ToString("0.00", CultureInfo.InvariantCulture)} / {data.MaxGpa.ToString("0.00", CultureInfo.InvariantCulture)}");
-            sb.AppendLine($"Academic Standing,{EscapeCsvField(data.AcademicStanding)}");
+            sb.AppendLine($"Academic Standing,{CsvExportHelper.EscapeCsvField(data.AcademicStanding)}");
             sb.AppendLine($"Earned Credits,{data.TotalEarnedCredits} / {data.RequiredCredits}");
             sb.AppendLine($"Generated (UTC),{data.GeneratedAtUtc:yyyy-MM-dd HH:mm:ss} UTC");
             sb.AppendLine();
@@ -696,20 +696,20 @@ namespace SIMS.Services.Implementations
             foreach (var c in data.CourseGrades)
             {
                 sb.AppendLine(string.Join(",",
-                    EscapeCsvField(c.CourseCode),
-                    EscapeCsvField(c.CourseName),
+                    CsvExportHelper.EscapeCsvField(c.CourseCode),
+                    CsvExportHelper.EscapeCsvField(c.CourseName),
                     c.Credits.ToString(CultureInfo.InvariantCulture),
-                    EscapeCsvField(c.InstructorName),
-                    EscapeCsvField(c.Department),
+                    CsvExportHelper.EscapeCsvField(c.InstructorName),
+                    CsvExportHelper.EscapeCsvField(c.Department),
                     c.AttendanceScore.HasValue ? c.AttendanceScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.MidtermScore.HasValue ? c.MidtermScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.AssignmentScore.HasValue ? c.AssignmentScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.FinalScore.HasValue ? c.FinalScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.TotalScore.HasValue ? c.TotalScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.GradePoint4Scale.HasValue ? c.GradePoint4Scale.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
-                    EscapeCsvField(c.LetterGrade),
-                    EscapeCsvField(c.Status),
-                    EscapeCsvField(c.Note ?? string.Empty)
+                    CsvExportHelper.EscapeCsvField(c.LetterGrade),
+                    CsvExportHelper.EscapeCsvField(c.Status),
+                    CsvExportHelper.EscapeCsvField(c.Note ?? string.Empty)
                 ));
             }
 
@@ -1226,11 +1226,11 @@ namespace SIMS.Services.Implementations
 
             var sb = new StringBuilder();
             sb.AppendLine("SIMS Official Attendance Log Report");
-            sb.AppendLine($"Student Name,{EscapeCsvField(data.FullName)}");
-            sb.AppendLine($"Student Code,{EscapeCsvField(data.StudentCode)}");
-            sb.AppendLine($"Program,{EscapeCsvField(data.MajorProgram)}");
+            sb.AppendLine($"Student Name,{CsvExportHelper.EscapeCsvField(data.FullName)}");
+            sb.AppendLine($"Student Code,{CsvExportHelper.EscapeCsvField(data.StudentCode)}");
+            sb.AppendLine($"Program,{CsvExportHelper.EscapeCsvField(data.MajorProgram)}");
             sb.AppendLine($"Overall Attendance Rate,{data.OverallAttendanceRate.ToString("0.0", CultureInfo.InvariantCulture)}%");
-            sb.AppendLine($"Attendance Standing,{EscapeCsvField(data.AttendanceStanding)}");
+            sb.AppendLine($"Attendance Standing,{CsvExportHelper.EscapeCsvField(data.AttendanceStanding)}");
             sb.AppendLine($"Policy,Present + Late + Excused count toward the 80% minimum exam eligibility requirement.");
             sb.AppendLine($"Generated (UTC),{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC");
             sb.AppendLine();
@@ -1240,9 +1240,9 @@ namespace SIMS.Services.Implementations
             foreach (var c in data.CourseSummaries)
             {
                 sb.AppendLine(string.Join(",",
-                    EscapeCsvField(c.CourseCode),
-                    EscapeCsvField(c.CourseName),
-                    EscapeCsvField(c.InstructorName),
+                    CsvExportHelper.EscapeCsvField(c.CourseCode),
+                    CsvExportHelper.EscapeCsvField(c.CourseName),
+                    CsvExportHelper.EscapeCsvField(c.InstructorName),
                     c.TotalRecordedSessions.ToString(CultureInfo.InvariantCulture),
                     c.PresentCount.ToString(CultureInfo.InvariantCulture),
                     c.LateCount.ToString(CultureInfo.InvariantCulture),
@@ -1251,7 +1251,7 @@ namespace SIMS.Services.Implementations
                     c.AttendanceRate.ToString("0.0", CultureInfo.InvariantCulture),
                     c.AttendanceScore.HasValue ? c.AttendanceScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.RemainingAllowedAbsences.ToString(CultureInfo.InvariantCulture),
-                    EscapeCsvField(c.EligibilityStatus)
+                    CsvExportHelper.EscapeCsvField(c.EligibilityStatus)
                 ));
             }
 
@@ -1263,13 +1263,13 @@ namespace SIMS.Services.Implementations
                 sb.AppendLine(string.Join(",",
                     log.SessionNumber.ToString(CultureInfo.InvariantCulture),
                     log.SessionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    EscapeCsvField(log.TimeSlot),
-                    EscapeCsvField(log.CourseCode),
-                    EscapeCsvField(log.CourseName),
-                    EscapeCsvField(log.Room),
-                    EscapeCsvField(log.Status),
-                    EscapeCsvField(log.InstructorName),
-                    EscapeCsvField(log.InstructorNote ?? string.Empty)
+                    CsvExportHelper.EscapeCsvField(log.TimeSlot),
+                    CsvExportHelper.EscapeCsvField(log.CourseCode),
+                    CsvExportHelper.EscapeCsvField(log.CourseName),
+                    CsvExportHelper.EscapeCsvField(log.Room),
+                    CsvExportHelper.EscapeCsvField(log.Status),
+                    CsvExportHelper.EscapeCsvField(log.InstructorName),
+                    CsvExportHelper.EscapeCsvField(log.InstructorNote ?? string.Empty)
                 ));
             }
 
@@ -2065,67 +2065,8 @@ namespace SIMS.Services.Implementations
             return "Academic Warning";
         }
 
-        private static string DeriveLetterGrade(double totalScore)
-        {
-            if (totalScore >= 90) return "A+";
-            if (totalScore >= 85) return "A-";
-            if (totalScore >= 80) return "B+";
-            if (totalScore >= 75) return "B";
-            if (totalScore >= 70) return "C+";
-            if (totalScore >= 65) return "C";
-            if (totalScore >= 50) return "D";
-            return "F";
-        }
+        
 
-        private static double ComputeGradePoint4Scale(string letterGrade, double? totalScore)
-        {
-            return letterGrade.Trim().ToUpperInvariant() switch
-            {
-                "A+" or "A" => 4.0,
-                "A-" => 3.7,
-                "B+" => 3.3,
-                "B" => 3.0,
-                "B-" => 2.7,
-                "C+" => 2.3,
-                "C" => 2.0,
-                "C-" => 1.7,
-                "D+" => 1.3,
-                "D" => 1.0,
-                "F" => 0.0,
-                _ => totalScore.HasValue ? ComputeGradePoint4Scale(DeriveLetterGrade(totalScore.Value), null) : 0.0
-            };
-        }
-
-        private static string GetGradeTier(string letterGrade, double? totalScore)
-        {
-            var resolved = !string.IsNullOrWhiteSpace(letterGrade) && letterGrade != "N/A"
-                ? letterGrade.Trim().ToUpperInvariant()
-                : (totalScore.HasValue ? DeriveLetterGrade(totalScore.Value) : "F");
-
-            if (resolved.StartsWith("A")) return "A";
-            if (resolved.StartsWith("B")) return "B";
-            if (resolved.StartsWith("C")) return "C";
-            if (resolved.StartsWith("D")) return "D";
-            return "F";
-        }
-
-        private static string EscapeCsvField(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return string.Empty;
-
-            var sanitized = value;
-            if (sanitized.StartsWith("=") || sanitized.StartsWith("+") || sanitized.StartsWith("-") || sanitized.StartsWith("@"))
-            {
-                sanitized = "'" + sanitized;
-            }
-
-            if (sanitized.Contains(',') || sanitized.Contains('"') || sanitized.Contains('\n') || sanitized.Contains('\r'))
-            {
-                return $"\"{sanitized.Replace("\"", "\"\"")}\"";
-            }
-
-            return sanitized;
-        }
 
         private static int CalculateCourseProgress(Enrollment enrollment)
         {

@@ -1,6 +1,7 @@
 using System;
-using Microsoft.AspNetCore.Builder;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,13 +28,33 @@ namespace SIMS
                 {
                     options.LoginPath = "/Auth/Login";
                     options.LogoutPath = "/Auth/Logout";
-                    options.AccessDeniedPath = "/Auth/Login";
+                    options.AccessDeniedPath = "/Error/403";
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
                     options.SlidingExpiration = true;
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                     options.Cookie.SameSite = SameSiteMode.Strict;
                 });
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.AddPolicy("AuthPolicy", httpContext =>
+                {
+                    var clientIp = httpContext.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown-client";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        clientIp,
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        });
+                });
+            });
 
             builder.Services.AddAuthorization();
 
@@ -48,23 +69,43 @@ namespace SIMS
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
+            app.UseExceptionHandler("/Error/500");
+
             if (!app.Environment.IsDevelopment())
             {
-                app.UseExceptionHandler("/Auth/Login");
                 app.UseHsts();
             }
 
+            app.Use(async (context, next) =>
+            {
+                context.Response.Headers.Append(
+                    "X-Content-Type-Options",
+                    "nosniff");
+
+                context.Response.Headers.Append(
+                    "X-Frame-Options",
+                    "DENY");
+
+                context.Response.Headers.Append(
+                    "Referrer-Policy",
+                    "strict-origin-when-cross-origin");
+
+                await next();
+            });
+
             app.UseHttpsRedirection();
             app.UseRouting();
+
+            app.UseRateLimiter();
 
             // Authentication must run before Authorization
             app.UseAuthentication();
             app.UseAuthorization();
 
+            app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
             app.MapStaticAssets();
-            
-            // Set Auth/Login as default route
+
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Auth}/{action=Login}/{id?}")
