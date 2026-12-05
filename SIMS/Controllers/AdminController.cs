@@ -22,6 +22,10 @@ namespace SIMS.Controllers
         public async Task<IActionResult> Index(string? search = null, string? program = null, string? status = null)
         {
             var data = await _adminService.GetDashboardDataAsync(search, program, status);
+            if (!string.IsNullOrWhiteSpace(User.Identity?.Name))
+            {
+                data.AdminName = User.Identity.Name;
+            }
             return View("Dashboard", data);
         }
 
@@ -29,26 +33,58 @@ namespace SIMS.Controllers
         public async Task<IActionResult> Dashboard(string? search = null, string? program = null, string? status = null)
         {
             var data = await _adminService.GetDashboardDataAsync(search, program, status);
+            if (!string.IsNullOrWhiteSpace(User.Identity?.Name))
+            {
+                data.AdminName = User.Identity.Name;
+            }
             return View(data);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateStudent(AdminDashboardViewModel model)
+        public async Task<IActionResult> CreateStudent([Bind(Prefix = "NewStudent")] CreateStudentInputModel input)
         {
-            if (string.IsNullOrWhiteSpace(model.NewStudent.FullName) || string.IsNullOrWhiteSpace(model.NewStudent.StudentCode))
+            if (!ModelState.IsValid)
             {
-                TempData["ErrorMessage"] = "Student Code and Full Name are mandatory.";
+                TempData["ErrorMessage"] = UserInputError();
                 return RedirectToAction("Dashboard");
             }
-
-            var success = await _adminService.CreateStudentAsync(model.NewStudent);
-            if (success)
-            {
-                TempData["SuccessMessage"] = $"Student {model.NewStudent.StudentCode} ({model.NewStudent.FullName}) registered successfully!";
-            }
+            var (success, message) = await _adminService.CreateStudentAsync(input);
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
             return RedirectToAction("Dashboard");
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateStudent(UpdateStudentInputModel input)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = UserInputError();
+                return RedirectToAction("Dashboard");
+            }
+            var (success, message) = await _adminService.UpdateStudentAsync(input, User.Identity?.Name ?? "System Administrator");
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateFaculty(UpdateFacultyInputModel input)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = UserInputError();
+                return RedirectToAction("Dashboard");
+            }
+            var (success, message) = await _adminService.UpdateFacultyAsync(input, User.Identity?.Name ?? "System Administrator");
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
+            return RedirectToAction("Dashboard");
+        }
+
+        private string UserInputError() => string.Join(" ", ModelState.Values
+            .SelectMany(v => v.Errors)
+            .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Invalid input." : e.ErrorMessage));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
