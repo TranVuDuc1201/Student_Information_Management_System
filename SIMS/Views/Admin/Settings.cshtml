@@ -37,6 +37,32 @@
     }
 </style>
 
+<div class="d-flex min-vh-100"
+     style="background: var(--sims-bg);">
+
+    @await Html.PartialAsync("_AdminSidebar",
+        new SIMS.Models.ViewModels.AdminSidebarViewModel
+        {
+            ActiveMenu = "Settings",
+            AdminName = Model.AdminName
+        })
+
+    <div class="flex-grow-1" style="min-width: 0;">
+
+        <div class="d-lg-none px-3 pt-3">
+            <button type="button"
+                    class="btn btn-light border"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#mobileAdminSidebar"
+                    aria-controls="mobileAdminSidebar"
+                    aria-label="Open navigation menu">
+
+                <i class="bi bi-list fs-5"></i>
+                Menu
+
+            </button>
+        </div>
+
 <div class="container-fluid p-3 p-lg-4"
      style="background: var(--sims-bg); min-height: 100vh;">
 
@@ -471,6 +497,9 @@
 
     </div>
 
+</div>
+
+</div>
 </div>
 
 @section Scripts {
