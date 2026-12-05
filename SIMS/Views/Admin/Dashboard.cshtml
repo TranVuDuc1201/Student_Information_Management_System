@@ -6,87 +6,35 @@
 }
 
 <div class="d-flex min-vh-100">
-    <!-- Admin Sidebar -->
-    <aside class="portal-sidebar d-none d-lg-flex flex-column p-3 position-sticky top-0" style="width: 280px; height: 100vh;">
-        <div class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom" style="border-color: var(--color-orange-200) !important;">
-            <div class="brand-icon">
-                <i class="bi bi-shield-lock text-white fs-5"></i>
-            </div>
-            <div>
-                <span class="fs-5 fw-bold gradient-text">SIMS</span>
-                <span class="d-block small text-muted text-uppercase fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Admin Console</span>
-            </div>
-        </div>
-
-        <nav class="nav flex-column gap-1 flex-grow-1">
-            <a href="#" class="sidebar-nav-item active">
-                <i class="bi bi-speedometer2"></i>
-                <span>Dashboard Overview</span>
-            </a>
-            <a href="#studentRegistry" class="sidebar-nav-item">
-                <i class="bi bi-people-fill"></i>
-                <span>Student Management</span>
-                <span class="badge rounded-pill badge-soft-primary ms-auto">@Model.TotalStudents</span>
-            </a>
-            <a href="#facultyRegistry" class="sidebar-nav-item">
-                <i class="bi bi-person-workspace" aria-hidden="true"></i>
-                <span>Faculty &amp; Instructors</span>
-                <span class="badge rounded-pill badge-soft-info ms-auto">@Model.TotalFaculty</span>
-            </a>
-            <a href="#courseAssignments" class="sidebar-nav-item">
-                <i class="bi bi-book-half" aria-hidden="true"></i>
-                <span>Curriculum &amp; Courses</span>
-                <span class="badge rounded-pill badge-soft-warning ms-auto">@Model.ActiveCourses</span>
-            </a>
-            <a href="#auditLogsSection" class="sidebar-nav-item">
-                <i class="bi bi-clock-history"></i>
-                <span>Audit & Security Logs</span>
-            </a>
-            <div class="border-top my-3" style="border-color: var(--color-orange-200) !important;"></div>
-            <a href="#" class="sidebar-nav-item text-muted">
-                <i class="bi bi-sliders"></i>
-                <span>System Parameters</span>
-            </a>
-        </nav>
-
-        <div class="glass-card p-3 d-flex align-items-center gap-3 mt-auto">
-            <div class="brand-icon rounded-circle" style="width: 42px; height: 42px;">
-                <i class="bi bi-person-fill-lock text-white"></i>
-            </div>
-            <div class="overflow-hidden">
-                <div class="fw-bold small text-truncate text-dark">@Model.AdminName</div>
-                <div class="text-muted small" style="font-size: 0.75rem;">Root Administrator</div>
-            </div>
-            <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger border" title="Sign Out">
-                <i class="bi bi-box-arrow-right"></i>
-            </a>
-        </div>
-    </aside>
+    <!-- Shared Admin Portal Sidebar (Desktop Sticky + Mobile Offcanvas) -->
+    @await Html.PartialAsync("_AdminSidebar", new SIMS.Models.ViewModels.AdminSidebarViewModel
+    {
+        ActiveMenu = "Dashboard",
+        AdminName = Model.AdminName,
+        TotalStudents = Model.TotalStudents,
+        TotalFaculty = Model.TotalFaculty,
+        ActiveCourses = Model.ActiveCourses
+    })
 
     <!-- Admin Workspace Content Area -->
-    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden" style="background: var(--sims-bg);">
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden min-w-0" style="background: var(--sims-bg);">
         <!-- Top Toolbar -->
-        <header class="navbar glass-nav px-4 py-3 sticky-top border-bottom d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="fw-bold m-0 font-heading text-dark">System Administration & Registries</h5>
-                <span class="small text-muted">SIMS Enterprise Core &bull; .NET 10.0 Architecture</span>
+        <header class="navbar glass-nav px-3 px-lg-4 py-3 sticky-top border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
+                <button class="btn btn-light border d-lg-none flex-shrink-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileAdminSidebar" aria-controls="mobileAdminSidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <div class="min-w-0">
+                    <h5 class="fw-bold m-0 font-heading text-dark text-truncate">System Administration &amp; Registries</h5>
+                    <span class="small text-muted d-none d-sm-inline">SIMS Enterprise Core &bull; .NET 10.0 Architecture</span>
+                </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
-                <div class="dropdown">
-                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3 dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-arrow-repeat me-1"></i> Switch Role
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3" style="border: 1px solid var(--color-orange-200) !important;">
-                        <li><a class="dropdown-item" asp-controller="Student" asp-action="Index">Student View</a></li>
-                        <li><a class="dropdown-item" asp-controller="Faculty" asp-action="Index">Faculty View</a></li>
-                        <li><a class="dropdown-item active" style="background-color: var(--sims-primary); color: #fff;" asp-controller="Admin" asp-action="Index">Admin View</a></li>
-                    </ul>
-                </div>
-                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+            <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
                     <i class="bi bi-person-video3 me-1" aria-hidden="true"></i> Add Faculty
                 </button>
-                <button type="button" class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+                <button type="button" class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#addStudentModal">
                     <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i> Add Student
                 </button>
             </div>
@@ -258,7 +206,10 @@
                                             </td>
                                             <td class="text-end">
                                                 <div class="d-flex gap-1 justify-content-end">
-                                                    <button class="btn btn-sm btn-light border rounded-circle" title="Edit Student Record" onclick="alert('Editing student @student.StudentCode')">
+                                                    <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Edit Student Record" aria-label="Edit Student Record"
+                                                            data-bs-toggle="modal" data-bs-target="#editStudentModal"
+                                                            data-id="@student.Id" data-code="@student.StudentCode" data-name="@student.FullName"
+                                                            data-email="@student.Email" data-program="@student.Program" data-status="@student.Status">
                                                         <i class="bi bi-pencil-fill text-muted"></i>
                                                     </button>
                                                     <form asp-controller="Admin" asp-action="DeleteStudent" method="post" onsubmit="return confirm('Archive record for @student.FullName?');" class="d-inline">
@@ -343,13 +294,14 @@
                                         <th>Instructor</th>
                                         <th>Department</th>
                                         <th class="text-end">Assigned Courses</th>
+                                        <th class="text-end">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @if (!Model.Faculties.Any())
                                     {
                                         <tr>
-                                            <td colspan="3" class="text-center py-4 text-muted">
+                                            <td colspan="4" class="text-center py-4 text-muted">
                                                 No faculty accounts registered yet.
                                             </td>
                                         </tr>
@@ -383,6 +335,13 @@
                                                 {
                                                     <span class="badge badge-soft-warning rounded-pill px-2 py-1">No courses</span>
                                                 }
+                                            </td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Edit Faculty" aria-label="Edit Faculty"
+                                                        data-bs-toggle="modal" data-bs-target="#editFacultyModal"
+                                                        data-id="@fac.FacultyId" data-name="@fac.FacultyName" data-email="@fac.Email" data-department="@fac.Department">
+                                                    <i class="bi bi-pencil-fill text-muted" aria-hidden="true"></i>
+                                                </button>
                                             </td>
                                         </tr>
                                     }
@@ -477,6 +436,101 @@
 </div>
 
 <partial name="_CourseModals" model="Model" />
+<!-- Modal: Edit Student -->
+<div class="modal fade" id="editStudentModal" tabindex="-1" aria-labelledby="editStudentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4">
+            <div class="modal-header" style="background: var(--color-orange-50);">
+                <h5 class="modal-title fw-bold" id="editStudentModalLabel">Edit Student</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="UpdateStudent" method="post" class="d-flex flex-column overflow-auto">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="editStudentId" />
+                <div class="modal-body p-3 p-md-4">
+                    <div class="mb-3"><label for="editStudentCode" class="form-label">Student Code</label><input id="editStudentCode" class="form-control" readonly /></div>
+                    <div class="mb-3"><label for="editStudentName" class="form-label">Full Name</label><input name="FullName" id="editStudentName" class="form-control" maxlength="100" required /></div>
+                    <div class="mb-3"><label for="editStudentEmail" class="form-label">Email</label><input type="email" name="Email" id="editStudentEmail" class="form-control" maxlength="100" required /></div>
+                    <div class="mb-3"><label for="editStudentProgram" class="form-label">Program</label>
+                        <select name="Program" id="editStudentProgram" class="form-select" required>
+                            <option value="Software Engineering">Software Engineering</option>
+                            <option value="Artificial Intelligence">Artificial Intelligence</option>
+                            <option value="Cybersecurity">Cybersecurity</option>
+                            <option value="Information Systems">Information Systems</option>
+                        </select>
+                    </div>
+                    <div><label for="editStudentStatus" class="form-label">Status</label>
+                        <select name="Status" id="editStudentStatus" class="form-select" required>
+                            <option value="Active">Active</option><option value="Graduated">Graduated</option><option value="Suspended">Suspended</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Edit Faculty -->
+<div class="modal fade" id="editFacultyModal" tabindex="-1" aria-labelledby="editFacultyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4">
+            <div class="modal-header" style="background: var(--color-orange-50);">
+                <h5 class="modal-title fw-bold" id="editFacultyModalLabel">Edit Faculty</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="UpdateFaculty" method="post" class="d-flex flex-column overflow-auto">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="FacultyId" id="editFacultyId" />
+                <div class="modal-body p-3 p-md-4">
+                    <div class="mb-3"><label for="editFacultyName" class="form-label">Faculty Name</label><input name="FacultyName" id="editFacultyName" class="form-control" maxlength="100" required /></div>
+                    <div class="mb-3"><label for="editFacultyEmail" class="form-label">Email</label><input type="email" name="Email" id="editFacultyEmail" class="form-control" maxlength="100" required /></div>
+                    <div><label for="editFacultyDepartment" class="form-label">Department</label><input name="Department" id="editFacultyDepartment" class="form-control" maxlength="100" required /></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light border rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const studentModal = document.getElementById('editStudentModal');
+        const facultyModal = document.getElementById('editFacultyModal');
+        const setValue = (id, value) => { document.getElementById(id).value = value || ''; };
+        studentModal.addEventListener('show.bs.modal', event => {
+            const data = event.relatedTarget?.dataset;
+            if (!data) { event.preventDefault(); return; }
+            setValue('editStudentId', data.id);
+            setValue('editStudentCode', data.code);
+            setValue('editStudentName', data.name);
+            setValue('editStudentEmail', data.email);
+            const program = document.getElementById('editStudentProgram');
+            program.querySelectorAll('option[data-existing]').forEach(option => option.remove());
+            if (data.program && !Array.from(program.options).some(option => option.value === data.program)) {
+                const option = new Option(data.program, data.program);
+                option.dataset.existing = 'true';
+                program.add(option);
+            }
+            setValue('editStudentProgram', data.program);
+            setValue('editStudentStatus', data.status);
+        });
+        facultyModal.addEventListener('show.bs.modal', event => {
+            const data = event.relatedTarget?.dataset;
+            if (!data) { event.preventDefault(); return; }
+            setValue('editFacultyId', data.id);
+            setValue('editFacultyName', data.name);
+            setValue('editFacultyEmail', data.email);
+            setValue('editFacultyDepartment', data.department);
+        });
+    })();
+</script>
 
 <!-- Modal: Add Student -->
 <div class="modal fade" id="addStudentModal" tabindex="-1" aria-labelledby="addStudentModalLabel" aria-hidden="true">
@@ -615,4 +669,42 @@
         background: var(--color-orange-200);
         z-index: 1;
     }
+
+    #studentRegistry,
+    #facultyRegistry,
+    #courseAssignments,
+    #auditLogsSection {
+        scroll-margin-top: 90px;
+    }
 </style>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const mobileSidebarEl = document.getElementById("mobileAdminSidebar");
+            if (!mobileSidebarEl || typeof bootstrap === "undefined" || !bootstrap.Offcanvas) return;
+
+            const navLinks = mobileSidebarEl.querySelectorAll("a.mobile-admin-nav-link");
+            navLinks.forEach(function (link) {
+                link.addEventListener("click", function (e) {
+                    const href = link.getAttribute("href");
+                    const offcanvasInstance = bootstrap.Offcanvas.getOrCreateInstance(mobileSidebarEl);
+
+                    if (href && href.startsWith("#") && href.length > 1) {
+                        e.preventDefault();
+                        const target = document.querySelector(href);
+                        mobileSidebarEl.addEventListener("hidden.bs.offcanvas", function onHidden() {
+                            mobileSidebarEl.removeEventListener("hidden.bs.offcanvas", onHidden);
+                            if (target) {
+                                target.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }
+                        });
+                        offcanvasInstance.hide();
+                    } else {
+                        offcanvasInstance.hide();
+                    }
+                });
+            });
+        });
+    </script>
+}

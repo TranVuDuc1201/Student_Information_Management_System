@@ -4,6 +4,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SIMS.Models.ViewModels
 {
+    public class AdminSidebarViewModel
+    {
+        public string ActiveMenu { get; set; } = "Dashboard";
+        public string AdminName { get; set; } = "System Administrator";
+        public int TotalStudents { get; set; }
+        public int TotalFaculty { get; set; }
+        public int ActiveCourses { get; set; }
+    }
+
     public class StudentRecordItemViewModel
     {
         public Guid Id { get; set; }
@@ -30,17 +39,45 @@ namespace SIMS.Models.ViewModels
 
     public class CreateStudentInputModel
     {
-        [Required]
+        [Required, StringLength(20)]
         public string StudentCode { get; set; } = string.Empty;
 
-        [Required]
+        [Required, StringLength(100)]
         public string FullName { get; set; } = string.Empty;
 
-        public string Email { get; set; } = string.Empty;
+        [EmailAddress, StringLength(100)]
+        public string? Email { get; set; }
+        [StringLength(100)]
         public string Program { get; set; } = "Software Engineering";
         public string DegreeLevel { get; set; } = "Undergraduate";
         public DateTime EnrollmentDate { get; set; } = DateTime.UtcNow;
         public string Password { get; set; } = "password123";
+    }
+
+    public class UpdateStudentInputModel
+    {
+        [Required]
+        public Guid Id { get; set; }
+        [Required, StringLength(100)]
+        public string FullName { get; set; } = string.Empty;
+        [Required, EmailAddress, StringLength(100)]
+        public string Email { get; set; } = string.Empty;
+        [Required, StringLength(100)]
+        public string Program { get; set; } = string.Empty;
+        [Required, RegularExpression("^(Active|Graduated|Suspended)$")]
+        public string Status { get; set; } = string.Empty;
+    }
+
+    public class UpdateFacultyInputModel
+    {
+        [Required]
+        public Guid FacultyId { get; set; }
+        [Required, StringLength(100)]
+        public string FacultyName { get; set; } = string.Empty;
+        [Required, EmailAddress, StringLength(100)]
+        public string Email { get; set; } = string.Empty;
+        [Required, StringLength(100)]
+        public string Department { get; set; } = string.Empty;
     }
 
     public class FacultyRecordItemViewModel

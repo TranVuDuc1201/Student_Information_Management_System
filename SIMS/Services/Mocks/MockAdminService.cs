@@ -260,19 +260,23 @@ namespace SIMS.Services.Mocks
             return Task.FromResult(vm);
         }
 
-        public Task<bool> CreateStudentAsync(CreateStudentInputModel input)
+        public Task<(bool Success, string Message)> CreateStudentAsync(CreateStudentInputModel input)
         {
             if (string.IsNullOrWhiteSpace(input.FullName) || string.IsNullOrWhiteSpace(input.StudentCode))
             {
-                return Task.FromResult(false);
+                return Task.FromResult((false, "Student Code and Full Name are required."));
             }
 
+            var code = input.StudentCode.Trim().ToUpperInvariant();
+            var email = string.IsNullOrWhiteSpace(input.Email) ? $"{code.ToLowerInvariant()}@fpt.edu.vn" : input.Email.Trim();
+            if (_students.Any(s => string.Equals(s.StudentCode, code, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Email, email, StringComparison.OrdinalIgnoreCase)))
+                return Task.FromResult((false, "Student Code or Email already exists."));
             _students.Insert(0, new StudentRecordItemViewModel
             {
                 Id = Guid.NewGuid(),
                 StudentCode = input.StudentCode.Trim().ToUpperInvariant(),
                 FullName = input.FullName.Trim(),
-                Email = string.IsNullOrWhiteSpace(input.Email) ? $"{input.StudentCode.ToLowerInvariant()}@fpt.edu.vn" : input.Email.Trim(),
+                Email = email,
                 Program = input.Program,
                 EnrollmentDate = input.EnrollmentDate,
                 Status = "Active",
@@ -291,7 +295,29 @@ namespace SIMS.Services.Mocks
                 Severity = "Info"
             });
 
-            return Task.FromResult(true);
+            return Task.FromResult((true, "Student created."));
+        }
+
+        public Task<(bool Success, string Message)> UpdateStudentAsync(UpdateStudentInputModel input, string adminName)
+        {
+            var student = _students.FirstOrDefault(s => s.Id == input.Id);
+            if (student == null) return Task.FromResult((false, "Student not found."));
+            if (string.IsNullOrWhiteSpace(input.FullName) || string.IsNullOrWhiteSpace(input.Program) || string.IsNullOrWhiteSpace(input.Email) || input.Status is not ("Active" or "Graduated" or "Suspended"))
+                return Task.FromResult((false, "Invalid student details."));
+            if (_students.Any(s => s.Id != student.Id && (string.Equals(s.Email, input.Email.Trim(), StringComparison.OrdinalIgnoreCase) || string.Equals(s.StudentCode, student.StudentCode, StringComparison.OrdinalIgnoreCase))))
+                return Task.FromResult((false, "Student Code or Email already exists."));
+            student.FullName = input.FullName.Trim();
+            student.Email = input.Email.Trim();
+            student.Program = input.Program.Trim();
+            student.Status = input.Status;
+            _auditLogs.Insert(0, new SystemAuditLogViewModel { Id = Guid.NewGuid(), Action = "Student Profile Updated by Admin", PerformedBy = adminName, Role = "Admin", TargetEntity = $"Student: {student.StudentCode}", Timestamp = DateTime.UtcNow, TimeAgo = "Just now" });
+            return Task.FromResult((true, "Student updated."));
+        }
+
+        public Task<(bool Success, string Message)> UpdateFacultyAsync(UpdateFacultyInputModel input, string adminName)
+        {
+            // Mock service does not maintain a faculty directory; never report a false success.
+            return Task.FromResult((false, "Faculty updates require the SQL admin service."));
         }
 
         public Task<(bool Success, string Message)> CreateFacultyAsync(CreateFacultyInputModel input)

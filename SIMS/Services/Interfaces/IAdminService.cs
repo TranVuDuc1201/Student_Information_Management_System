@@ -7,43 +7,54 @@ namespace SIMS.Services.Interfaces
 {
     public interface IAdminService
     {
+        // Dashboard
         Task<AdminDashboardViewModel> GetDashboardDataAsync(
             string? searchQuery = null,
             string? programFilter = null,
             string? statusFilter = null);
 
-        Task<bool> CreateStudentAsync(
+        // Member 2 - Student Management
+        Task<(bool Success, string Message)> CreateStudentAsync(
             CreateStudentInputModel input);
 
+        Task<(bool Success, string Message)> UpdateStudentAsync(
+            UpdateStudentInputModel input,
+            string adminName);
+
+        Task<bool> DeleteStudentAsync(Guid id);
+
+        // Member 2 - Faculty Management
         Task<(bool Success, string Message)> CreateFacultyAsync(
             CreateFacultyInputModel input);
+
+        Task<(bool Success, string Message)> UpdateFacultyAsync(
+            UpdateFacultyInputModel input,
+            string adminName);
 
         Task<(bool Success, string Message)> AssignCourseToFacultyAsync(
             AssignCourseInputModel input);
 
-        Task<bool> DeleteStudentAsync(Guid id);
+        // Member 3 - Task 3.1: Course Management
+        Task<(bool Success, string Message)> CreateCourseAsync(
+            CreateCourseInputModel input,
+            string performedBy);
 
-        // Member 3 - Audit Logs
+        Task<(bool Success, string Message)> UpdateCourseAsync(
+            UpdateCourseInputModel input,
+            string performedBy);
+
+        // Member 3 - Task 3.2: Audit Logs
+        Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
+            string? role = null,
+            string? severity = null,
+            string? search = null);
+
+        // Member 3 - Task 3.3: Admin Settings
         Task<AdminSettingsViewModel?> GetAdminSettingsAsync(
             string adminEmail);
 
         Task<(bool Success, string Message)> ChangeAdminPasswordAsync(
             string adminEmail,
             ChangeAdminPasswordInputModel input);
-
-        Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
-            string? role = null,
-            string? severity = null,
-            string? search = null);
-
-        // Member 3 - Create Course
-        Task<(bool Success, string Message)> CreateCourseAsync(
-            CreateCourseInputModel input,
-            string performedBy);
-
-        // Member 3 - Update Course
-        Task<(bool Success, string Message)> UpdateCourseAsync(
-            UpdateCourseInputModel input,
-            string performedBy);
     }
 }

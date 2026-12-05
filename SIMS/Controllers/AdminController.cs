@@ -1,5 +1,6 @@
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +29,11 @@ namespace SIMS.Controllers
             var data = await _adminService.GetDashboardDataAsync(
                 search, program, status);
 
+            if (!string.IsNullOrWhiteSpace(User.Identity?.Name))
+            {
+                data.AdminName = User.Identity.Name;
+            }
+
             return View("Dashboard", data);
         }
 
@@ -40,33 +46,88 @@ namespace SIMS.Controllers
             var data = await _adminService.GetDashboardDataAsync(
                 search, program, status);
 
+            if (!string.IsNullOrWhiteSpace(User.Identity?.Name))
+            {
+                data.AdminName = User.Identity.Name;
+            }
+
             return View(data);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateStudent(
-            AdminDashboardViewModel model)
+            [Bind(Prefix = "NewStudent")] CreateStudentInputModel input)
         {
-            if (string.IsNullOrWhiteSpace(model.NewStudent.FullName) ||
-                string.IsNullOrWhiteSpace(model.NewStudent.StudentCode))
+            if (!ModelState.IsValid)
             {
-                TempData["ErrorMessage"] =
-                    "Student Code and Full Name are mandatory.";
+                TempData["ErrorMessage"] = UserInputError();
 
                 return RedirectToAction("Dashboard");
             }
 
-            var success = await _adminService.CreateStudentAsync(
-                model.NewStudent);
+            var (success, message) =
+                await _adminService.CreateStudentAsync(input);
 
-            if (success)
-            {
-                TempData["SuccessMessage"] =
-                    $"Student {model.NewStudent.StudentCode} ({model.NewStudent.FullName}) registered successfully!";
-            }
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] =
+                message;
 
             return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateStudent(
+            UpdateStudentInputModel input)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = UserInputError();
+
+                return RedirectToAction("Dashboard");
+            }
+
+            var (success, message) =
+                await _adminService.UpdateStudentAsync(
+                    input,
+                    User.Identity?.Name ?? "System Administrator");
+
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] =
+                message;
+
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateFaculty(
+            UpdateFacultyInputModel input)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = UserInputError();
+
+                return RedirectToAction("Dashboard");
+            }
+
+            var (success, message) =
+                await _adminService.UpdateFacultyAsync(
+                    input,
+                    User.Identity?.Name ?? "System Administrator");
+
+            TempData[success ? "SuccessMessage" : "ErrorMessage"] =
+                message;
+
+            return RedirectToAction("Dashboard");
+        }
+
+        private string UserInputError()
+        {
+            return string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage)
+                    ? "Invalid input."
+                    : e.ErrorMessage));
         }
 
         [HttpPost]
@@ -123,7 +184,8 @@ namespace SIMS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteStudent(Guid id)
         {
-            var success = await _adminService.DeleteStudentAsync(id);
+            var success =
+                await _adminService.DeleteStudentAsync(id);
 
             if (success)
             {
