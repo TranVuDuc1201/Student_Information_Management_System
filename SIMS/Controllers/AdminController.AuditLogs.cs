@@ -5,6 +5,7 @@ using System.Text;
 using System.Globalization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using SIMS.Services.Helpers;
 
 namespace SIMS.Controllers
 {
@@ -44,15 +45,15 @@ namespace SIMS.Controllers
             foreach (var log in model.AuditLogs)
             {
                 csv.AppendLine(string.Join(",",
-                    EscapeAuditCsvField(
+                    EscapeAuditField(
                         log.Timestamp.ToString(
                             "yyyy-MM-dd HH:mm:ss",
                             CultureInfo.InvariantCulture)),
-                    EscapeAuditCsvField(log.Action),
-                    EscapeAuditCsvField(log.PerformedBy),
-                    EscapeAuditCsvField(log.Role),
-                    EscapeAuditCsvField(log.TargetEntity),
-                    EscapeAuditCsvField(log.Severity)
+                    EscapeAuditField(log.Action),
+                    EscapeAuditField(log.PerformedBy),
+                    EscapeAuditField(log.Role),
+                    EscapeAuditField(log.TargetEntity),
+                    EscapeAuditField(log.Severity)
                 ));
             }
 
@@ -72,28 +73,24 @@ namespace SIMS.Controllers
                 fileName);
         }
 
-        // Temporary CSV escaping for Audit Logs.
-        // Replace with the shared CsvExportHelper after integration.
-        private static string EscapeAuditCsvField(string? value)
+        // Preserve additional protection for leading whitespace
+        // and line feeds, then use the shared CSV helper.
+        private static string EscapeAuditField(string? value)
         {
-            value ??= string.Empty;
-
-            var trimmed = value.TrimStart();
-
-            // Prevent spreadsheet formula injection
-            if (value.StartsWith("\t") ||
-                value.StartsWith("\r") ||
-                value.StartsWith("\n") ||
-                trimmed.StartsWith("=") ||
-                trimmed.StartsWith("+") ||
-                trimmed.StartsWith("-") ||
-                trimmed.StartsWith("@"))
+            if (!string.IsNullOrEmpty(value))
             {
-                value = "'" + value;
+                var trimmed = value.TrimStart();
+
+                if (value[0] == '\n' ||
+                    (trimmed.Length > 0 &&
+                     char.IsWhiteSpace(value[0]) &&
+                     (trimmed[0] is '=' or '+' or '-' or '@')))
+                {
+                    value = "'" + value;
+                }
             }
 
-            // Escape quotation marks and CSV delimiters
-            return "\"" + value.Replace("\"", "\"\"") + "\"";
+            return CsvExportHelper.EscapeCsvField(value);
         }
     }
 }
