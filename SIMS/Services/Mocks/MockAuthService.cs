@@ -25,5 +25,10 @@ namespace SIMS.Services.Mocks
         {
             return Task.FromResult((true, "Student registered successfully."));
         }
+
+        public Task RecordPasswordResetRequestAsync(string email, string? ipAddress = null)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

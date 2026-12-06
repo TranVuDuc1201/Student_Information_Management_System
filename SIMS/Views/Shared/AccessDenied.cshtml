@@ -1,0 +1,91 @@
+
+@{
+    ViewData["Title"] = "403 - Access Denied";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center align-items-center"
+         style="min-height: 65vh;">
+
+        <div class="col-12 col-md-9 col-lg-7 col-xl-6">
+
+            <div class="glass-card p-4 p-md-5 text-center">
+
+                <div class="display-1 fw-bold mb-3 text-danger">
+                    403
+                </div>
+
+                <div class="mb-4">
+                    <i class="bi bi-shield-slash-fill display-5 text-danger"></i>
+                </div>
+
+                <h2 class="fw-bold font-heading text-dark mb-3">
+                    Access Denied
+                </h2>
+
+                <p class="text-secondary mb-4">
+                    You do not have permission to access this page.
+                    Please contact the system administrator if you
+                    believe this is an error.
+                </p>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    if (User.IsInRole("SystemAdmin") || User.IsInRole("Admin"))
+                    {
+                        <a asp-controller="Admin"
+                           asp-action="Dashboard"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2">
+                            <i class="bi bi-house-door-fill me-2"></i>
+                            Return to Admin Portal
+                        </a>
+                    }
+                    else if (User.IsInRole("Faculty"))
+                    {
+                        <a asp-controller="Faculty"
+                           asp-action="Index"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2">
+                            <i class="bi bi-house-door-fill me-2"></i>
+                            Return to Faculty Portal
+                        </a>
+                    }
+                    else if (User.IsInRole("Student"))
+                    {
+                        <a asp-controller="Student"
+                           asp-action="Index"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2">
+                            <i class="bi bi-house-door-fill me-2"></i>
+                            Return to Student Portal
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Auth"
+                           asp-action="Login"
+                           class="btn btn-primary-gradient rounded-pill px-4 py-2">
+                            <i class="bi bi-house-door-fill me-2"></i>
+                            Return to Portal
+                        </a>
+                    }
+                }
+                else
+                {
+                    <a asp-controller="Auth"
+                       asp-action="Login"
+                       class="btn btn-primary-gradient rounded-pill px-4 py-2">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>
+                        Return to Sign In
+                    </a>
+                }
+
+                <div class="mt-4 pt-3 border-top">
+                    <small class="text-muted">
+                        <i class="bi bi-shield-check me-1"></i>
+                        SIMS - Role-Based Access Control
+                    </small>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

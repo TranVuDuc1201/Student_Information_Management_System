@@ -1,14 +1,15 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Helpers;
 using SIMS.Services.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace SIMS.Controllers
 {
@@ -327,25 +328,12 @@ namespace SIMS.Controllers
                 var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
 
-                var claims = new List<Claim>
-                {
-                    new Claim(ClaimTypes.NameIdentifier, updatedEmail),
-                    new Claim(ClaimTypes.Email, updatedEmail),
-                    new Claim(ClaimTypes.Name, updatedFullName),
-                    new Claim(ClaimTypes.Role, "Student")
-                };
-
-                var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-                var authProperties = new AuthenticationProperties
-                {
-                    IsPersistent = isPersistent,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(60)
-                };
-
-                await HttpContext.SignInAsync(
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity),
-                    authProperties);
+                await AuthCookieHelper.SignInAsync(
+                    HttpContext,
+                    updatedEmail,
+                    updatedFullName,
+                    "Student",
+                    isPersistent);
 
                 TempData["SuccessMessage"] = message;
             }
@@ -393,7 +381,7 @@ namespace SIMS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MarkNotificationsRead()
+        public async Task<IActionResult> MarkNotificationsRead(bool returnToDashboard = false)
         {
             var userIdentifier = GetUserIdentifier();
             if (string.IsNullOrEmpty(userIdentifier))
@@ -405,6 +393,11 @@ namespace SIMS.Controllers
             TempData["SuccessMessage"] = markedCount > 0
                 ? $"Marked {markedCount} {(markedCount == 1 ? "notification" : "notifications")} as read."
                 : "All notifications are already read.";
+
+            if (returnToDashboard)
+            {
+                return RedirectToAction(nameof(Index));
+            }
 
             return RedirectToAction(nameof(Settings), new { tab = "notifications" });
         }

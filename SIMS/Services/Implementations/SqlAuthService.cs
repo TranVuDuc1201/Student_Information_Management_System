@@ -171,5 +171,33 @@ namespace SIMS.Services.Implementations
             await _context.SaveChangesAsync();
             return (true, "Registration successful! You may now sign in with your credentials.");
         }
+
+        public async Task RecordPasswordResetRequestAsync(string email, string? ipAddress = null)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return;
+            }
+
+            var sanitizedEmail = email.Trim();
+            var target = string.IsNullOrWhiteSpace(ipAddress)
+                ? $"Account Recovery ({sanitizedEmail})"
+                : $"Account Recovery ({sanitizedEmail}, IP: {ipAddress.Trim()})";
+
+            // Always record without querying whether the account exists (anti-account enumeration).
+            var audit = new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = "Password Reset Requested",
+                PerformedBy = sanitizedEmail,
+                Role = "Guest",
+                TargetEntity = target,
+                Timestamp = DateTime.UtcNow,
+                Severity = "Warning"
+            };
+
+            await _context.AuditLogs.AddAsync(audit);
+            await _context.SaveChangesAsync();
+        }
     }
 }
