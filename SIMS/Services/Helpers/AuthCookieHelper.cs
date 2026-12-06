@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -34,8 +34,7 @@ namespace SIMS.Services.Helpers
                 claims.Add(new Claim(ClaimTypes.Email, identifier));
             }
 
-            if (role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
-                role.Equals("SystemAdmin", StringComparison.OrdinalIgnoreCase))
+            if (role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
             {
                 claims.Add(new Claim(ClaimTypes.Role, "SystemAdmin"));
             }

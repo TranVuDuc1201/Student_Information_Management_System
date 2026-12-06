@@ -44,13 +44,13 @@ namespace SIMS
             // 3. Register MVC
             builder.Services.AddControllersWithViews();
 
-            // 4. Configure Authentication and Password Recovery Rate Limiting
+            // 4. Configure Rate Limiting
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode =
                     StatusCodes.Status429TooManyRequests;
 
-                // Authentication rate limiting from main
+                // Authentication rate limiting
                 options.AddPolicy("AuthPolicy", context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         partitionKey:
@@ -104,23 +104,19 @@ namespace SIMS
 
             var app = builder.Build();
 
-            // 6. Custom exception handling
-            app.UseExceptionHandler("/Error/500");
-
+            // 6. Production exception handling
+            // Keep the latest security updates from main
             if (!app.Environment.IsDevelopment())
             {
+                app.UseExceptionHandler("/Error/500");
                 app.UseHsts();
             }
 
-            // 7. HTTP Security Headers from main
+            // 7. HTTP Security Headers
             app.Use(async (context, next) =>
             {
-                context.Response.Headers["X-Content-Type-Options"] =
-                    "nosniff";
-
-                context.Response.Headers["X-Frame-Options"] =
-                    "DENY";
-
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                context.Response.Headers["X-Frame-Options"] = "DENY";
                 context.Response.Headers["Referrer-Policy"] =
                     "strict-origin-when-cross-origin";
 

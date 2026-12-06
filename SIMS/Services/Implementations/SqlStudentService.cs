@@ -1003,10 +1003,6 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            const int plannedSessionsPerCourse = 20;
-            const int maxAllowedAbsencesPerCourse = 4; // 20% of 20 sessions
-            const double minRequiredRate = 80.0;
-
             var normalized = userEmail.Trim().ToLower();
 
             var student = await _context.Students
@@ -1065,18 +1061,16 @@ namespace SIMS.Services.Implementations
                     totalAbsent += cAbsent;
                     totalExcused += cExcused;
 
-                    double cRate = cTotal > 0
-                        ? Math.Round((double)(cPresent + cLate + cExcused) / cTotal * 100.0, 1)
-                        : 0.0;
+                    double cRate = AttendancePolicyHelper.CalculateAttendanceRate(cPresent, cLate, cExcused, cTotal);
 
-                    int remainingAbsences = Math.Max(0, maxAllowedAbsencesPerCourse - cAbsent);
+                    int remainingAbsences = AttendancePolicyHelper.CalculateRemainingAllowedAbsences(cAbsent);
 
                     string eligibility;
                     if (cTotal == 0)
                     {
                         eligibility = "Pending";
                     }
-                    else if (cRate < minRequiredRate || cAbsent > maxAllowedAbsencesPerCourse)
+                    else if (AttendancePolicyHelper.IsAtRisk(cRate, cAbsent, cTotal))
                     {
                         eligibility = "At Risk";
                         coursesAtRisk++;
@@ -1101,14 +1095,14 @@ namespace SIMS.Services.Implementations
                         ScheduleTime = scheduleTime,
                         Room = room,
                         TotalRecordedSessions = cTotal,
-                        PlannedCourseSessions = plannedSessionsPerCourse,
+                        PlannedCourseSessions = AttendancePolicyHelper.DefaultTotalSessions,
                         PresentCount = cPresent,
                         LateCount = cLate,
                         AbsentCount = cAbsent,
                         ExcusedCount = cExcused,
                         AttendanceRate = cRate,
                         AttendanceScore = enrollment.AttendanceScore,
-                        MaxAllowedAbsences = maxAllowedAbsencesPerCourse,
+                        MaxAllowedAbsences = AttendancePolicyHelper.MaximumAllowedAbsences,
                         RemainingAllowedAbsences = remainingAbsences,
                         EligibilityStatus = eligibility
                     });
@@ -1135,16 +1129,14 @@ namespace SIMS.Services.Implementations
             }
 
             int totalRecorded = totalPresent + totalLate + totalAbsent + totalExcused;
-            double overallRate = totalRecorded > 0
-                ? Math.Round((double)(totalPresent + totalLate + totalExcused) / totalRecorded * 100.0, 1)
-                : 0.0;
+            double overallRate = AttendancePolicyHelper.CalculateAttendanceRate(totalPresent, totalLate, totalExcused, totalRecorded);
 
             string standing;
             if (totalRecorded == 0)
                 standing = "Pending";
             else if (overallRate >= 90.0)
                 standing = "Excellent (≥ 90%)";
-            else if (overallRate >= minRequiredRate)
+            else if (overallRate >= AttendancePolicyHelper.MinimumAttendancePercentage)
                 standing = "Good Standing (≥ 80%)";
             else
                 standing = "At Risk (< 80%)";
@@ -1208,7 +1200,7 @@ namespace SIMS.Services.Implementations
                 AttendanceStanding = standing,
                 CoursesAtRiskCount = coursesAtRisk,
                 CoursesWarningCount = coursesWarning,
-                MinimumRequiredRate = minRequiredRate,
+                MinimumRequiredRate = AttendancePolicyHelper.MinimumAttendancePercentage,
                 CourseSummaries = courseSummaries,
                 AttendanceLogs = filteredLogs,
                 EnrolledCourseOptions = courseOptions,

@@ -1,4 +1,4 @@
-﻿namespace SIMS.Services.Helpers
+namespace SIMS.Services.Helpers
 {
     public static class AttendancePolicyHelper
     {
@@ -51,6 +51,41 @@
         {
             var attendedCount = presentCount + lateCount + excusedCount;
             return Math.Max(0, totalSessions - attendedCount);
+        }
+
+        public static double CalculateAttendanceRate(
+            int presentCount,
+            int lateCount,
+            int excusedCount,
+            int totalSessions = DefaultTotalSessions)
+        {
+            return Math.Round(
+                CalculateAttendancePercentage(presentCount, lateCount, excusedCount, totalSessions),
+                1);
+        }
+
+        public static int CalculateRemainingAllowedAbsences(
+            int absentCount,
+            int maximumAllowedAbsences = MaximumAllowedAbsences)
+        {
+            return Math.Max(0, maximumAllowedAbsences - absentCount);
+        }
+
+        public static bool IsAtRisk(
+            double attendanceRate,
+            int absentCount,
+            int totalSessions,
+            double minimumAttendancePercentage = MinimumAttendancePercentage,
+            int maximumAllowedAbsences = MaximumAllowedAbsences)
+        {
+            return totalSessions > 0 &&
+                   (attendanceRate < minimumAttendancePercentage ||
+                    HasExceededAbsenceLimit(absentCount, maximumAllowedAbsences));
+        }
+
+        public static double CalculateAttendanceScore(double attendanceRate)
+        {
+            return Math.Round(attendanceRate / 10.0, 1);
         }
     }
 }
