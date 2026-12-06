@@ -1,4 +1,4 @@
-﻿
+
 // ======================================================
 // SIMS - Shared Client-Side JavaScript
 // Task 4.4 - Member 4
@@ -143,7 +143,7 @@
     function initializeAlerts() {
 
         const alerts = document.querySelectorAll(
-            ".alert-success, .alert-info, [data-auto-dismiss]"
+            ".alert-success, [data-auto-dismiss]"
         );
 
         alerts.forEach(function (alert) {

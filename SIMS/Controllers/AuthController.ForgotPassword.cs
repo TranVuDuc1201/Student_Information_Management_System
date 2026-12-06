@@ -1,11 +1,8 @@
 
-using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using SIMS.Data;
-using SIMS.Models.Entities;
 using SIMS.Models.ViewModels;
 
 namespace SIMS.Controllers
@@ -23,9 +20,7 @@ namespace SIMS.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting("ForgotPasswordPolicy")]
-        public async Task<IActionResult> ForgotPassword(
-            ForgotPasswordViewModel model,
-            [FromServices] SimsDbContext context)
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
         {
             // Validate user input
             if (!ModelState.IsValid)
@@ -33,32 +28,21 @@ namespace SIMS.Controllers
                 return View(model);
             }
 
-            var identifier = model.Identifier.Trim();
+            var email = model.Email.Trim();
 
-            if (string.IsNullOrWhiteSpace(identifier))
+            if (string.IsNullOrWhiteSpace(email))
             {
                 ModelState.AddModelError(
-                    nameof(model.Identifier),
-                    "Please enter your account identifier.");
+                    nameof(model.Email),
+                    "Please enter your email address.");
 
                 return View(model);
             }
 
-            // Record password recovery request
-            // Do not disclose whether the account exists
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Password Reset Requested",
-                PerformedBy = "Anonymous",
-                Role = "Anonymous",
-                TargetEntity = identifier,
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-
-            await context.AuditLogs.AddAsync(audit);
-            await context.SaveChangesAsync();
+            // Record password recovery request via IAuthService (Severity = "Warning")
+            // Do not disclose whether the account exists (anti-account enumeration)
+            var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            await _authService.RecordPasswordResetRequestAsync(email, clientIp);
 
             // Generic response to prevent account enumeration
             TempData["PasswordResetMessage"] =

@@ -5,11 +5,10 @@ namespace SIMS.Models.ViewModels
 {
     public class ForgotPasswordViewModel
     {
-        [Required(ErrorMessage = "Please enter your email or account identifier.")]
-        [StringLength(100, ErrorMessage = "The account identifier is too long.")]
-        [RegularExpression(@"[^\p{C}]+",
-            ErrorMessage = "Please enter a valid account identifier.")]
-        [Display(Name = "Email or Account Identifier")]
-        public string Identifier { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Please enter your email address.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(150, ErrorMessage = "Email address cannot exceed 150 characters.")]
+        [Display(Name = "Institutional Email")]
+        public string Email { get; set; } = string.Empty;
     }
 }

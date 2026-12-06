@@ -7,5 +7,6 @@ namespace SIMS.Services.Interfaces
     {
         Task<(bool Success, string Message, string RedirectAction, string RedirectController, string Role, string FullName, string Identifier)> AuthenticateAsync(LoginViewModel model);
         Task<(bool Success, string Message)> RegisterStudentAsync(RegisterViewModel model);
+        Task RecordPasswordResetRequestAsync(string email, string? ipAddress = null);
     }
 }
