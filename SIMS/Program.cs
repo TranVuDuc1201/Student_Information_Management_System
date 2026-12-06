@@ -1,8 +1,7 @@
-
-using System;
+﻿using System;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +24,7 @@ namespace SIMS
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("DefaultConnection")));
 
-            // 2. Configure Authentication & Authorization
+            // 2. Configure Authentication
             builder.Services.AddAuthentication(
                 CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
@@ -33,7 +32,6 @@ namespace SIMS
                     options.LoginPath = "/Auth/Login";
                     options.LogoutPath = "/Auth/Logout";
                     options.AccessDeniedPath = "/Error/403";
-
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
                     options.SlidingExpiration = true;
                     options.Cookie.HttpOnly = true;
@@ -46,12 +44,27 @@ namespace SIMS
             // 3. Register MVC
             builder.Services.AddControllersWithViews();
 
-            // 4. Password recovery rate limiting
+            // 4. Configure Authentication and Password Recovery Rate Limiting
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode =
                     StatusCodes.Status429TooManyRequests;
 
+                // Authentication rate limiting from main
+                options.AddPolicy("AuthPolicy", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey:
+                            context.Connection.RemoteIpAddress?.ToString()
+                            ?? "unknown-client",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
+
+                // Member 4 - Password recovery rate limiting
                 options.AddPolicy("ForgotPasswordPolicy", context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         partitionKey:
@@ -78,8 +91,7 @@ namespace SIMS
                     }
 
                     await context.HttpContext.Response.WriteAsync(
-                        "Too many password recovery requests. " +
-                        "Please wait and try again later.",
+                        "Too many requests. Please wait and try again later.",
                         cancellationToken);
                 };
             });
@@ -100,22 +112,36 @@ namespace SIMS
                 app.UseHsts();
             }
 
-            // 7. Custom HTTP error pages
+            // 7. HTTP Security Headers from main
+            app.Use(async (context, next) =>
+            {
+                context.Response.Headers["X-Content-Type-Options"] =
+                    "nosniff";
+
+                context.Response.Headers["X-Frame-Options"] =
+                    "DENY";
+
+                context.Response.Headers["Referrer-Policy"] =
+                    "strict-origin-when-cross-origin";
+
+                await next();
+            });
+
+            // 8. Custom HTTP error pages
             app.UseStatusCodePagesWithReExecute("/Error/{0}");
 
             app.UseHttpsRedirection();
             app.UseRouting();
 
+            // 9. Authentication, Rate Limiting and Authorization
             app.UseAuthentication();
-
-            // 8. Enable rate limiting
             app.UseRateLimiter();
-
             app.UseAuthorization();
 
+            // 10. Static assets
             app.MapStaticAssets();
 
-            // 9. Default route
+            // 11. Default route
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Auth}/{action=Login}/{id?}")

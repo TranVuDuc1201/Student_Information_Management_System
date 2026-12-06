@@ -3,3 +3,8 @@ bin/
 obj/
 *.user
 **/.agents/
+.agents/
+SIMS/.agents/
+
+.agents/
+SIMS/.agents/

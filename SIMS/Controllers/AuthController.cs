@@ -1,13 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.Security.Claims;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Helpers;
 using SIMS.Services.Interfaces;
+using System;
+using Microsoft.AspNetCore.RateLimiting;
+
+using System.Threading.Tasks;
 
 namespace SIMS.Controllers
 {
@@ -42,6 +43,7 @@ namespace SIMS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("AuthPolicy")]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
             if (!ModelState.IsValid)
@@ -52,40 +54,12 @@ namespace SIMS.Controllers
             var result = await _authService.AuthenticateAsync(model);
             if (result.Success)
             {
-                // Create Claims for Cookie Authentication
-                var claims = new List<Claim>
-                {
-                    new Claim(ClaimTypes.NameIdentifier, result.Identifier),
-                    new Claim(ClaimTypes.Name, result.FullName),
-                    new Claim(ClaimTypes.Role, result.Role)
-                };
-
-                if (result.Identifier.Contains('@'))
-                {
-                    claims.Add(new Claim(ClaimTypes.Email, result.Identifier));
-                }
-
-                // Ensure SystemAdmin compatibility
-                if (result.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase) || result.Role.Equals("SystemAdmin", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (!claims.Exists(c => c.Type == ClaimTypes.Role && c.Value == "SystemAdmin"))
-                    {
-                        claims.Add(new Claim(ClaimTypes.Role, "SystemAdmin"));
-                    }
-                }
-
-                var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-
-                var authProperties = new AuthenticationProperties
-                {
-                    IsPersistent = model.RememberMe,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(60)
-                };
-
-                await HttpContext.SignInAsync(
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity),
-                    authProperties);
+                await AuthCookieHelper.SignInAsync(
+                    HttpContext,
+                    result.Identifier,
+                    result.FullName,
+                    result.Role,
+                    model.RememberMe);
 
                 TempData["SuccessMessage"] = result.Message;
 
@@ -114,6 +88,7 @@ namespace SIMS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("AuthPolicy")]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
             if (!ModelState.IsValid)
