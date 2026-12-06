@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,12 +19,14 @@ namespace SIMS
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // 1. Configure Database Context (Entity Framework Core with SQL Server)
+            // 1. Configure Database Context
             builder.Services.AddDbContext<SimsDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("DefaultConnection")));
 
-            // 2. Configure Cookie Authentication & Authorization (Hardened Security)
-            builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            // 2. Configure Authentication
+            builder.Services.AddAuthentication(
+                CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
                 {
                     options.LoginPath = "/Auth/Login";
@@ -35,33 +38,65 @@ namespace SIMS
                     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                     options.Cookie.SameSite = SameSiteMode.Strict;
                 });
+
+            builder.Services.AddAuthorization();
+
+            // 3. Register MVC
+            builder.Services.AddControllersWithViews();
+
+            // 4. Configure Rate Limiting
             builder.Services.AddRateLimiter(options =>
             {
-                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.RejectionStatusCode =
+                    StatusCodes.Status429TooManyRequests;
 
-                options.AddPolicy("AuthPolicy", httpContext =>
-                {
-                    var clientIp = httpContext.Connection.RemoteIpAddress?.ToString()
-                        ?? "unknown-client";
-
-                    return RateLimitPartition.GetFixedWindowLimiter(
-                        clientIp,
-                        _ => new FixedWindowRateLimiterOptions
+                // Authentication rate limiting
+                options.AddPolicy("AuthPolicy", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey:
+                            context.Connection.RemoteIpAddress?.ToString()
+                            ?? "unknown-client",
+                        factory: _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = 5,
                             Window = TimeSpan.FromMinutes(1),
                             QueueLimit = 0,
                             AutoReplenishment = true
-                        });
-                });
+                        }));
+
+                // Member 4 - Password recovery rate limiting
+                options.AddPolicy("ForgotPasswordPolicy", context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey:
+                            context.Connection.RemoteIpAddress?.ToString()
+                            ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(5),
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
+
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    context.HttpContext.Response.ContentType =
+                        "text/plain; charset=utf-8";
+
+                    if (context.Lease.TryGetMetadata(
+                        MetadataName.RetryAfter, out var retryAfter))
+                    {
+                        context.HttpContext.Response.Headers["Retry-After"] =
+                            Math.Ceiling(retryAfter.TotalSeconds).ToString();
+                    }
+
+                    await context.HttpContext.Response.WriteAsync(
+                        "Too many requests. Please wait and try again later.",
+                        cancellationToken);
+                };
             });
 
-            builder.Services.AddAuthorization();
-
-            // 3. Add MVC controllers with views
-            builder.Services.AddControllersWithViews();
-
-            // 4. Register SQL Services for Dependency Injection
+            // 5. Register SQL Services
             builder.Services.AddScoped<IAuthService, SqlAuthService>();
             builder.Services.AddScoped<IStudentService, SqlStudentService>();
             builder.Services.AddScoped<IFacultyService, SqlFacultyService>();
@@ -69,34 +104,40 @@ namespace SIMS
 
             var app = builder.Build();
 
+            // 6. Production exception handling
+            // Keep the latest security updates from main
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Error/500");
                 app.UseHsts();
             }
 
+            // 7. HTTP Security Headers
             app.Use(async (context, next) =>
             {
                 context.Response.Headers["X-Content-Type-Options"] = "nosniff";
                 context.Response.Headers["X-Frame-Options"] = "DENY";
-                context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+                context.Response.Headers["Referrer-Policy"] =
+                    "strict-origin-when-cross-origin";
 
                 await next();
             });
 
+            // 8. Custom HTTP error pages
+            app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
             app.UseHttpsRedirection();
             app.UseRouting();
 
-            app.UseRateLimiter();
-
-            // Authentication must run before Authorization
+            // 9. Authentication, Rate Limiting and Authorization
             app.UseAuthentication();
+            app.UseRateLimiter();
             app.UseAuthorization();
 
-            app.UseStatusCodePagesWithReExecute("/Error/{0}");
-
+            // 10. Static assets
             app.MapStaticAssets();
 
+            // 11. Default route
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Auth}/{action=Login}/{id?}")

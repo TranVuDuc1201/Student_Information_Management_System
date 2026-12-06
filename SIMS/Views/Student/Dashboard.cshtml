@@ -24,12 +24,21 @@
                 <button class="btn btn-light border d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
                     <i class="bi bi-list fs-5" style="color: var(--sims-primary);"></i>
                 </button>
-                <div class="input-group d-none d-md-flex" style="width: 320px;">
+                <form asp-controller="Student"
+                      asp-action="Courses"
+                      method="get"
+                      role="search"
+                      class="input-group d-none d-md-flex"
+                      style="width: 320px;">
                     <span class="input-group-text border-end-0 rounded-start-pill ps-3">
-                        <i class="bi bi-search"></i>
+                        <i class="bi bi-search" aria-hidden="true"></i>
                     </span>
-                    <input type="text" class="form-control form-control-modern border-start-0 rounded-end-pill" placeholder="Search courses, instructors...">
-                </div>
+                    <input type="search"
+                           name="search"
+                           class="form-control form-control-modern border-start-0 rounded-end-pill"
+                           placeholder="Search courses, instructors..."
+                           aria-label="Search courses or instructors">
+                </form>
             </div>
 
             <div class="d-flex align-items-center gap-3">
@@ -42,8 +51,23 @@
                             <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle"></span>
                         }
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2" style="width: 320px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(16px); border: 1px solid var(--color-orange-200) !important;">
-                        <li class="p-2 border-bottom fw-bold text-muted small" style="border-color: var(--color-orange-200) !important;">Notifications</li>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2" style="width: 320px; max-width: calc(100vw - 2rem); background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(16px); border: 1px solid var(--color-orange-200) !important;">
+                        <li class="p-2 border-bottom d-flex align-items-center justify-content-between gap-2" style="border-color: var(--color-orange-200) !important;">
+                            <span class="fw-bold text-muted small">Notifications</span>
+                            @if (Model.Notifications.Any(n => n.IsUnread))
+                            {
+                                <form asp-controller="Student" asp-action="MarkNotificationsRead" method="post" class="m-0">
+                                    <input type="hidden" name="returnToDashboard" value="true" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill">
+                                        <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Mark All Read
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="small text-success"><i class="bi bi-check2-all" aria-hidden="true"></i> All read</span>
+                            }
+                        </li>
                         @foreach (var note in Model.Notifications)
                         {
                             <li class="p-2 rounded-3" style="transition: background-color 0.15s ease;">
@@ -52,18 +76,6 @@
                                 <div class="mt-1 fw-medium" style="font-size: 0.7rem; color: var(--sims-primary-text);">@note.TimeAgo</div>
                             </li>
                         }
-                    </ul>
-                </div>
-
-                <!-- Role Switcher Shortcut -->
-                <div class="dropdown">
-                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3 dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-arrow-repeat me-1"></i> Switch Role
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3" style="border: 1px solid var(--color-orange-200) !important;">
-                        <li><a class="dropdown-item active" style="background-color: var(--sims-primary); color: #fff;" asp-controller="Student" asp-action="Index">Student View</a></li>
-                        <li><a class="dropdown-item" asp-controller="Faculty" asp-action="Index">Faculty View</a></li>
-                        <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Admin View</a></li>
                     </ul>
                 </div>
 
@@ -89,7 +101,7 @@
                             <span class="small fw-semibold text-secondary">Academic Status: @Model.AcademicStanding</span>
                         </div>
                         <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
-                            Welcome back, <span class="gradient-text">@Model.FullName</span> 👋
+                            Welcome back, <span class="gradient-text">@Model.FullName</span> <i class="bi bi-hand-thumbs-up text-warning" aria-hidden="true"></i>
                         </h1>
                         <p class="text-secondary lead fs-6 mb-4">
                             You're currently enrolled in <strong>@Model.EnrolledCourses.Count active courses</strong> for @Model.AcademicYear. Keep up the high momentum!
@@ -216,7 +228,7 @@
                                 </div>
 
                                 <h6 class="fw-bold mb-2 font-heading text-dark">@course.CourseName</h6>
-                                
+
                                 <div class="text-muted small mb-3">
                                     <i class="bi bi-person me-1"></i> @course.InstructorName
                                 </div>
@@ -248,7 +260,7 @@
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             const ctx = document.getElementById('gpaDoughnutChart').getContext('2d');
-            const cumulativeGpa = @Model.CumulativeGpa;
+            const cumulativeGpa = @Model.CumulativeGpa.ToString(System.Globalization.CultureInfo.InvariantCulture);
             const remaining = Math.max(0, (4.0 - cumulativeGpa)).toFixed(2);
 
             // Energetic Soft Orange Palette for Chart.js
