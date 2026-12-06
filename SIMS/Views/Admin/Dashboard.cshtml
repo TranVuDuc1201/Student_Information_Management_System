@@ -360,16 +360,16 @@
                                 <small class="text-muted">Assign or reassign courses to any registered faculty member</small>
                             </div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
-    <span class="badge badge-soft-warning rounded-pill px-3 py-1">
-        @Model.Courses.Count Courses
-    </span>
-    <button type="button"
-            class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-bold"
-            data-bs-toggle="modal"
-            data-bs-target="#newCourseModal">
-        <i class="bi bi-plus-lg me-1"></i> New Course
-    </button>
-</div>
+                                <span class="badge badge-soft-warning rounded-pill px-3 py-1">
+                                    @Model.Courses.Count Courses
+                                </span>
+                                <button type="button"
+                                        class="btn btn-sm btn-primary-gradient rounded-pill px-3 fw-bold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#createCourseModal">
+                                    <i class="bi bi-plus-lg me-1"></i> New Course
+                                </button>
+                            </div>
                         </div>
 
                         <div class="table-responsive">
@@ -401,27 +401,36 @@
                                                 <span class="badge badge-soft-info rounded-pill px-2 py-1">@course.EnrolledCount</span>
                                             </td>
                                             <td>
-                                                <form asp-controller="Admin" asp-action="AssignCourse" method="post" class="d-flex align-items-center gap-2">
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="CourseId" value="@course.CourseId" />
-                                                    <select name="FacultyId" class="form-select form-select-sm form-control-modern" aria-label="Assign instructor for @course.CourseCode">
-                                                        <option value="">-- Unassigned --</option>
-                                                        @foreach (var fac in Model.Faculties)
-                                                        {
-                                                            <option value="@fac.FacultyId" selected="@(course.FacultyId == fac.FacultyId)">@fac.FacultyName</option>
-                                                        }
-                                                    </select>
-                                                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold flex-shrink-0">
-                                                        Assign
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <form asp-controller="Admin" asp-action="AssignCourse" method="post" class="d-flex align-items-center gap-2 flex-grow-1">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="CourseId" value="@course.CourseId" />
+                                                        <select name="FacultyId" class="form-select form-select-sm form-control-modern" aria-label="Assign instructor for @course.CourseCode">
+                                                            <option value="">-- Unassigned --</option>
+                                                            @foreach (var fac in Model.Faculties)
+                                                            {
+                                                                <option value="@fac.FacultyId" selected="@(course.FacultyId == fac.FacultyId)">@fac.FacultyName</option>
+                                                            }
+                                                        </select>
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold flex-shrink-0">
+                                                            Assign
+                                                        </button>
+                                                    </form>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary rounded-pill flex-shrink-0"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#editCourseModal"
+                                                            data-course-id="@course.CourseId"
+                                                            data-course-code="@course.CourseCode"
+                                                            data-course-name="@course.CourseName"
+                                                            data-course-credits="@course.Credits"
+                                                            data-course-schedule="@course.ScheduleTime"
+                                                            data-course-room="@course.Room"
+                                                            data-course-faculty-id="@(course.FacultyId?.ToString() ?? "")"
+                                                            title="Edit Course">
+                                                        <i class="bi bi-pencil-fill"></i> Edit
                                                     </button>
-                                                <button type="button"
-        class="btn btn-sm btn-outline-primary rounded-pill"
-        data-bs-toggle="modal"
-        data-bs-target="#editCourseModal-@course.CourseId"
-        title="Edit Course">
-    <i class="bi bi-pencil-fill"></i> Edit
-</button>
-</form>
+                                                </div>
                                             </td>
                                         </tr>
                                     }
@@ -498,39 +507,6 @@
         </div>
     </div>
 </div>
-
-<script>
-    (() => {
-        const studentModal = document.getElementById('editStudentModal');
-        const facultyModal = document.getElementById('editFacultyModal');
-        const setValue = (id, value) => { document.getElementById(id).value = value || ''; };
-        studentModal.addEventListener('show.bs.modal', event => {
-            const data = event.relatedTarget?.dataset;
-            if (!data) { event.preventDefault(); return; }
-            setValue('editStudentId', data.id);
-            setValue('editStudentCode', data.code);
-            setValue('editStudentName', data.name);
-            setValue('editStudentEmail', data.email);
-            const program = document.getElementById('editStudentProgram');
-            program.querySelectorAll('option[data-existing]').forEach(option => option.remove());
-            if (data.program && !Array.from(program.options).some(option => option.value === data.program)) {
-                const option = new Option(data.program, data.program);
-                option.dataset.existing = 'true';
-                program.add(option);
-            }
-            setValue('editStudentProgram', data.program);
-            setValue('editStudentStatus', data.status);
-        });
-        facultyModal.addEventListener('show.bs.modal', event => {
-            const data = event.relatedTarget?.dataset;
-            if (!data) { event.preventDefault(); return; }
-            setValue('editFacultyId', data.id);
-            setValue('editFacultyName', data.name);
-            setValue('editFacultyEmail', data.email);
-            setValue('editFacultyDepartment', data.department);
-        });
-    })();
-</script>
 
 <!-- Modal: Add Student -->
 <div class="modal fade" id="addStudentModal" tabindex="-1" aria-labelledby="addStudentModalLabel" aria-hidden="true">
@@ -681,6 +657,59 @@
 @section Scripts {
     <script>
         document.addEventListener("DOMContentLoaded", function () {
+            const setValue = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.value = value ?? '';
+            };
+
+            const studentModal = document.getElementById('editStudentModal');
+            if (studentModal) {
+                studentModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('editStudentId', data.id);
+                    setValue('editStudentCode', data.code);
+                    setValue('editStudentName', data.name);
+                    setValue('editStudentEmail', data.email);
+                    const program = document.getElementById('editStudentProgram');
+                    program.querySelectorAll('option[data-existing]').forEach(option => option.remove());
+                    if (data.program && !Array.from(program.options).some(option => option.value === data.program)) {
+                        const option = new Option(data.program, data.program);
+                        option.dataset.existing = 'true';
+                        program.add(option);
+                    }
+                    setValue('editStudentProgram', data.program);
+                    setValue('editStudentStatus', data.status);
+                });
+            }
+
+            const facultyModal = document.getElementById('editFacultyModal');
+            if (facultyModal) {
+                facultyModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('editFacultyId', data.id);
+                    setValue('editFacultyName', data.name);
+                    setValue('editFacultyEmail', data.email);
+                    setValue('editFacultyDepartment', data.department);
+                });
+            }
+
+            const courseModal = document.getElementById('editCourseModal');
+            if (courseModal) {
+                courseModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('editCourseId', data.courseId);
+                    setValue('editCourseCode', data.courseCode);
+                    setValue('editCourseName', data.courseName);
+                    setValue('editCourseCredits', data.courseCredits || '3');
+                    setValue('editCourseScheduleTime', data.courseSchedule);
+                    setValue('editCourseRoom', data.courseRoom);
+                    setValue('editCourseFacultyId', data.courseFacultyId || '');
+                });
+            }
+
             const mobileSidebarEl = document.getElementById("mobileAdminSidebar");
             if (!mobileSidebarEl || typeof bootstrap === "undefined" || !bootstrap.Offcanvas) return;
 

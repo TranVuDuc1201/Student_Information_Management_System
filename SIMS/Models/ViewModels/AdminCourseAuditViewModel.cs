@@ -9,17 +9,23 @@ namespace SIMS.Models.ViewModels
     public class CreateCourseInputModel
     {
         [Required(ErrorMessage = "Course code is required.")]
+        [StringLength(20, MinimumLength = 2, ErrorMessage = "Course code must be between 2 and 20 characters.")]
         public string CourseCode { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Course name is required.")]
+        [StringLength(200, ErrorMessage = "Course name must not exceed 200 characters.")]
         public string CourseName { get; set; } = string.Empty;
 
         [Range(1, 6, ErrorMessage = "Credits must be between 1 and 6.")]
         public int Credits { get; set; } = 3;
 
-        public string? ScheduleTime { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Schedule time is required.")]
+        [StringLength(100, ErrorMessage = "Schedule time must not exceed 100 characters.")]
+        public string ScheduleTime { get; set; } = string.Empty;
 
-        public string? Room { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Room is required.")]
+        [StringLength(100, ErrorMessage = "Room must not exceed 100 characters.")]
+        public string Room { get; set; } = string.Empty;
 
         public Guid? FacultyId { get; set; }
     }

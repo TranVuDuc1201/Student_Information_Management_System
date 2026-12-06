@@ -41,13 +41,27 @@ namespace SIMS.Services.Implementations
                 return (false, "Course code and name are required.");
             }
 
+            if (string.IsNullOrWhiteSpace(input.ScheduleTime))
+            {
+                return (false, "Schedule time is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(input.Room))
+            {
+                return (false, "Room is required.");
+            }
+
             var courseCode = input.CourseCode.Trim().ToUpperInvariant();
             var courseName = input.CourseName.Trim();
-            var scheduleTime = input.ScheduleTime?.Trim() ?? string.Empty;
-            var room = input.Room?.Trim() ?? string.Empty;
+            var scheduleTime = input.ScheduleTime.Trim();
+            var room = input.Room.Trim();
 
-            if (courseCode.Length > 20 ||
-                courseName.Length > 200 ||
+            if (courseCode.Length < 2 || courseCode.Length > 20)
+            {
+                return (false, "Course code must be between 2 and 20 characters.");
+            }
+
+            if (courseName.Length > 200 ||
                 scheduleTime.Length > 100 ||
                 room.Length > 100)
             {
