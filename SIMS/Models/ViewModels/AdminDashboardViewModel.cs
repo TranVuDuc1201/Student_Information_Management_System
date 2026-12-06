@@ -51,7 +51,8 @@ namespace SIMS.Models.ViewModels
         public string Program { get; set; } = "Software Engineering";
         public string DegreeLevel { get; set; } = "Undergraduate";
         public DateTime EnrollmentDate { get; set; } = DateTime.UtcNow;
-        public string Password { get; set; } = "password123";
+        [Required(ErrorMessage = "Initial password is required"), StringLength(72, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters")]
+        public string Password { get; set; } = string.Empty;
     }
 
     public class UpdateStudentInputModel
@@ -122,8 +123,8 @@ namespace SIMS.Models.ViewModels
         [StringLength(100)]
         public string Department { get; set; } = "Department of Software Engineering & Architecture";
 
-        [Required(ErrorMessage = "Initial password is required"), MinLength(6, ErrorMessage = "Password must be at least 6 characters")]
-        public string Password { get; set; } = "faculty123";
+        [Required(ErrorMessage = "Initial password is required"), StringLength(72, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters")]
+        public string Password { get; set; } = string.Empty;
 
         public List<Guid> AssignedCourseIds { get; set; } = new();
     }

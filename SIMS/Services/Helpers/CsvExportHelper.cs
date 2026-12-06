@@ -1,4 +1,4 @@
-using System;
+using System.Text;
 
 namespace SIMS.Services.Helpers
 {
@@ -12,9 +12,14 @@ namespace SIMS.Services.Helpers
             }
 
             var sanitizedValue = value;
+            var trimmedLeading = sanitizedValue.TrimStart();
 
-            // Prevent spreadsheet formula injection (OWASP CSV Injection).
-            if (sanitizedValue[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+            // Prevent spreadsheet formula injection (OWASP CSV Injection),
+            // including leading whitespace/control-character bypasses.
+            bool startsWithControl = sanitizedValue[0] is '\t' or '\r' or '\n';
+            bool startsWithFormula = trimmedLeading.Length > 0 && trimmedLeading[0] is '=' or '+' or '-' or '@';
+
+            if (startsWithControl || startsWithFormula)
             {
                 sanitizedValue = "'" + sanitizedValue;
             }
@@ -28,6 +33,16 @@ namespace SIMS.Services.Helpers
             }
 
             return sanitizedValue;
+        }
+
+        public static byte[] ToUtf8CsvBytes(string csvContent)
+        {
+            var preamble = Encoding.UTF8.GetPreamble();
+            var body = Encoding.UTF8.GetBytes(csvContent ?? string.Empty);
+            var result = new byte[preamble.Length + body.Length];
+            preamble.CopyTo(result, 0);
+            body.CopyTo(result, preamble.Length);
+            return result;
         }
     }
 }

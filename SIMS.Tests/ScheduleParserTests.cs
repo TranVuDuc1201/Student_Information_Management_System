@@ -87,5 +87,24 @@ namespace SIMS.Tests
             Assert.Equal(expectedIcsCode, ScheduleParser.GetIcsByDayCode(day));
             Assert.Equal(day.ToString(), ScheduleParser.GetDayFullName(day));
         }
+
+        [Theory]
+        [InlineData("Sun (09:00 - 11:30)")]
+        [InlineData("Sunday 14:00 - 16:00")]
+        public void Parse_SundaySchedules_ParsesSundaySlot(string rawSchedule)
+        {
+            var result = ScheduleParser.Parse(rawSchedule);
+            Assert.True(result.IsParsed);
+            Assert.Single(result.Slots);
+            Assert.Equal(DayOfWeek.Sunday, result.Slots[0].DayOfWeek);
+        }
+
+        [Fact]
+        public void HasOverlap_ConflictingAndNonConflictingSchedules_DetectsAccurately()
+        {
+            Assert.True(ScheduleParser.HasOverlap("Mon, Wed (09:00 - 11:00)", "Wed, Fri (10:30 - 12:30)"));
+            Assert.False(ScheduleParser.HasOverlap("Mon, Wed (09:00 - 11:00)", "Mon, Wed (11:00 - 13:00)"));
+            Assert.False(ScheduleParser.HasOverlap("Mon, Wed (09:00 - 11:00)", "Tue, Thu (09:00 - 11:00)"));
+        }
     }
 }

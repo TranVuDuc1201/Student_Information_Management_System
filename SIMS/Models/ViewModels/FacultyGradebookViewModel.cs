@@ -75,6 +75,11 @@ namespace SIMS.Models.ViewModels
         [Required]
         public Guid CourseId { get; set; }
 
+        /// <summary>"draft" saves component scores without publishing; "publish" finalizes grades, updates GPA, and notifies students.</summary>
+        public string SubmitAction { get; set; } = "publish";
+
+        public bool AllowOverwriteSubmitted { get; set; }
+
         public List<StudentGradeUpdateInput> Grades { get; set; } = new();
     }
 

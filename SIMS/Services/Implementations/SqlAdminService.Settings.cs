@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using SIMS.Models.Entities;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Factories;
+using SIMS.Services.Helpers;
 
 namespace SIMS.Services.Implementations
 {
@@ -59,20 +61,7 @@ namespace SIMS.Services.Implementations
             }
 
             // Verify current password
-            bool isCurrentValid;
-
-            try
-            {
-                isCurrentValid = BCrypt.Net.BCrypt.Verify(
-                    input.CurrentPassword,
-                    admin.PasswordHash);
-            }
-            catch
-            {
-                isCurrentValid = false;
-            }
-
-            if (!isCurrentValid)
+            if (!PasswordPolicyHelper.Verify(input.CurrentPassword, admin.PasswordHash))
             {
                 return (false,
                     "Your current password is incorrect.");
@@ -98,44 +87,21 @@ namespace SIMS.Services.Implementations
                     "New password must be different from your current password.");
             }
 
-            // Match existing Faculty password policy
-            if (input.NewPassword.Length < 8 ||
-                !input.NewPassword.Any(char.IsLetter) ||
-                !input.NewPassword.Any(char.IsDigit))
+            var (isValidPassword, passwordError) = PasswordPolicyHelper.Validate(input.NewPassword);
+            if (!isValidPassword)
             {
-                return (false,
-                    "New password must be at least 8 characters and include at least 1 letter and 1 digit.");
-            }
-
-            // Prevent BCrypt password truncation
-            if (Encoding.UTF8.GetByteCount(input.NewPassword) > 72 ||
-                input.NewPassword.Contains('\0'))
-            {
-                return (false,
-                    "New password must not exceed 72 UTF-8 bytes or contain null characters.");
+                return (false, passwordError);
             }
 
             // Hash new password using BCrypt work-factor 11
-            admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(
-                input.NewPassword, 11);
+            admin.PasswordHash = PasswordPolicyHelper.Hash(input.NewPassword);
 
             // Record security audit log
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-
-                Action = "Admin Password Changed",
-
-                PerformedBy = admin.FullName,
-
-                Role = "Admin",
-
-                TargetEntity = $"Admin: {admin.Email}",
-
-                Timestamp = DateTime.UtcNow,
-
-                Severity = "Warning"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
+                "Admin Password Changed",
+                admin.FullName,
+                "Admin",
+                $"Admin: {admin.Email}"));
 
             // Save password and audit log
             await _context.SaveChangesAsync();

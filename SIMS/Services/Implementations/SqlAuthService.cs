@@ -4,12 +4,15 @@ using Microsoft.EntityFrameworkCore;
 using SIMS.Data;
 using SIMS.Models.Entities;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Factories;
+using SIMS.Services.Helpers;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Services.Implementations
 {
     public class SqlAuthService : IAuthService
     {
+        private const string GenericInvalidCredentialsMessage = "Invalid email/ID or password.";
         private readonly SimsDbContext _context;
 
         public SqlAuthService(SimsDbContext context)
@@ -34,22 +37,24 @@ namespace SIMS.Services.Implementations
 
                 if (student != null)
                 {
-                    bool isPasswordValid = false;
-                    try
+                    if (PasswordPolicyHelper.Verify(model.Password, student.PasswordHash))
                     {
-                        isPasswordValid = BCrypt.Net.BCrypt.Verify(model.Password, student.PasswordHash);
-                    }
-                    catch
-                    {
-                        isPasswordValid = false;
-                    }
+                        if (string.Equals(student.Status, "Suspended", StringComparison.OrdinalIgnoreCase))
+                        {
+                            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
+                                "Suspended Login Blocked",
+                                student.StudentCode,
+                                "Student",
+                                $"Student: {student.StudentCode} ({student.Email})"));
+                            await _context.SaveChangesAsync();
 
-                    if (isPasswordValid)
-                    {
+                            return (false, "Your student account has been suspended. Please contact the SIMS administrator for assistance.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                        }
+
                         return (true, $"Welcome back, {student.FullName}!", "Index", "Student", "Student", student.FullName, student.StudentCode);
                     }
 
-                    return (false, "Incorrect password for student account.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                    return (false, GenericInvalidCredentialsMessage, "Login", "Auth", string.Empty, string.Empty, string.Empty);
                 }
 
                 // 2. Check Faculties Table if not found in Students (by Email or FacultyName)
@@ -58,25 +63,15 @@ namespace SIMS.Services.Implementations
 
                 if (faculty != null)
                 {
-                    bool isPasswordValid = false;
-                    try
-                    {
-                        isPasswordValid = BCrypt.Net.BCrypt.Verify(model.Password, faculty.PasswordHash);
-                    }
-                    catch
-                    {
-                        isPasswordValid = false;
-                    }
-
-                    if (isPasswordValid)
+                    if (PasswordPolicyHelper.Verify(model.Password, faculty.PasswordHash))
                     {
                         return (true, $"Welcome back, Professor {faculty.FacultyName}!", "Index", "Faculty", "Faculty", faculty.FacultyName, faculty.Email);
                     }
 
-                    return (false, "Incorrect password for faculty account.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                    return (false, GenericInvalidCredentialsMessage, "Login", "Auth", string.Empty, string.Empty, string.Empty);
                 }
 
-                return (false, "No Academic account (Student or Faculty) found matching the provided credentials.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                return (false, GenericInvalidCredentialsMessage, "Login", "Auth", string.Empty, string.Empty, string.Empty);
             }
             else // UserRoleType.SystemAdmin
             {
@@ -86,25 +81,15 @@ namespace SIMS.Services.Implementations
 
                 if (admin != null)
                 {
-                    bool isPasswordValid = false;
-                    try
-                    {
-                        isPasswordValid = BCrypt.Net.BCrypt.Verify(model.Password, admin.PasswordHash);
-                    }
-                    catch
-                    {
-                        isPasswordValid = false;
-                    }
-
-                    if (isPasswordValid)
+                    if (PasswordPolicyHelper.Verify(model.Password, admin.PasswordHash))
                     {
                         return (true, $"Welcome Administrator, {admin.FullName}!", "Index", "Admin", "SystemAdmin", admin.FullName, admin.Email);
                     }
 
-                    return (false, "Incorrect password for administrator account.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                    return (false, GenericInvalidCredentialsMessage, "Login", "Auth", string.Empty, string.Empty, string.Empty);
                 }
 
-                return (false, "No System Administrator account found with this email.", "Login", "Auth", string.Empty, string.Empty, string.Empty);
+                return (false, GenericInvalidCredentialsMessage, "Login", "Auth", string.Empty, string.Empty, string.Empty);
             }
         }
 
@@ -113,6 +98,12 @@ namespace SIMS.Services.Implementations
             if (model == null)
             {
                 return (false, "Invalid registration details.");
+            }
+
+            var (isPasswordValid, passwordError) = PasswordPolicyHelper.Validate(model.Password);
+            if (!isPasswordValid)
+            {
+                return (false, passwordError);
             }
 
             var studentCode = model.StudentCode.Trim().ToUpperInvariant();
@@ -125,7 +116,7 @@ namespace SIMS.Services.Implementations
                 return (false, "A student account with this Student ID or Email already exists in the system.");
             }
 
-            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(model.Password, 11);
+            var hashedPassword = PasswordPolicyHelper.Hash(model.Password);
 
             var student = new Student
             {
@@ -137,36 +128,20 @@ namespace SIMS.Services.Implementations
                 Program = string.IsNullOrWhiteSpace(model.Program) ? "Software Engineering" : model.Program.Trim(),
                 EnrollmentDate = DateTime.UtcNow,
                 Status = "Active",
-                Gpa = 3.50
+                Gpa = 0.00
             };
 
             await _context.Students.AddAsync(student);
 
             // Create notification welcoming new student
-            var welcomeNotif = new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = student.Id,
-                Title = "Welcome to SIMS Portal",
-                Message = $"Welcome {student.FullName}! Your student profile has been created successfully.",
-                Category = "Notice",
-                IsUnread = true,
-                Timestamp = DateTime.UtcNow
-            };
-            await _context.Notifications.AddAsync(welcomeNotif);
+            await _context.Notifications.AddAsync(NotificationFactory.Welcome(student.Id, student.FullName));
 
             // Audit Log
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Student Self-Registered",
-                PerformedBy = student.StudentCode,
-                Role = "Student",
-                TargetEntity = $"Student: {student.StudentCode} ({student.FullName})",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Student Self-Registered",
+                student.StudentCode,
+                "Student",
+                $"Student: {student.StudentCode} ({student.FullName})"));
 
             await _context.SaveChangesAsync();
             return (true, "Registration successful! You may now sign in with your credentials.");
@@ -185,18 +160,11 @@ namespace SIMS.Services.Implementations
                 : $"Account Recovery ({sanitizedEmail}, IP: {ipAddress.Trim()})";
 
             // Always record without querying whether the account exists (anti-account enumeration).
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Password Reset Requested",
-                PerformedBy = sanitizedEmail,
-                Role = "Guest",
-                TargetEntity = target,
-                Timestamp = DateTime.UtcNow,
-                Severity = "Warning"
-            };
-
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
+                "Password Reset Requested",
+                sanitizedEmail,
+                "Guest",
+                target));
             await _context.SaveChangesAsync();
         }
     }

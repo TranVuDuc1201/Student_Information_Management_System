@@ -40,7 +40,7 @@
             </div>
         </header>
 
-        <main class="p-3 p-lg-4 overflow-auto">
+        <div class="p-3 p-lg-4 overflow-auto">
             @if (TempData["SuccessMessage"] != null)
             {
                 <div class="alert alert-success border-0 rounded-4 d-flex align-items-center gap-2 p-3 mb-4 shadow-sm" role="alert">
@@ -212,13 +212,16 @@
                                                             data-email="@student.Email" data-program="@student.Program" data-status="@student.Status">
                                                         <i class="bi bi-pencil-fill text-muted"></i>
                                                     </button>
-                                                    <form asp-controller="Admin" asp-action="DeleteStudent" method="post" onsubmit="return confirm('Archive record for @student.FullName?');" class="d-inline">
-                                                        @Html.AntiForgeryToken()
-                                                        <input type="hidden" name="id" value="@student.Id" />
-                                                        <button type="submit" class="btn btn-sm btn-light border rounded-circle" title="Archive Student">
-                                                            <i class="bi bi-trash-fill text-danger"></i>
-                                                        </button>
-                                                    </form>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-light border rounded-circle"
+                                                            title="Archive Student"
+                                                            aria-label="Archive Student"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#archiveStudentModal"
+                                                            data-student-id="@student.Id"
+                                                            data-student-name="@student.FullName">
+                                                        <i class="bi bi-trash-fill text-danger"></i>
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -440,7 +443,7 @@
                     </div>
                 </div>
             </div>
-        </main>
+        </div>
     </div>
 </div>
 
@@ -529,11 +532,11 @@
                 <div class="modal-body p-4 bg-white">
                     <div class="row g-3">
                         <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-bold text-muted text-uppercase">Student Code / ID</label>
+                            <label asp-for="NewStudent.StudentCode" class="form-label small fw-bold text-muted text-uppercase">Student Code / ID</label>
                             <input asp-for="NewStudent.StudentCode" class="form-control form-control-modern" placeholder="e.g. BH02888" required />
                         </div>
                         <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-bold text-muted text-uppercase">Degree Level</label>
+                            <label asp-for="NewStudent.DegreeLevel" class="form-label small fw-bold text-muted text-uppercase">Degree Level</label>
                             <select asp-for="NewStudent.DegreeLevel" class="form-select form-control-modern">
                                 <option value="Undergraduate">Undergraduate (B.Sc)</option>
                                 <option value="Postgraduate">Postgraduate (M.Sc)</option>
@@ -541,11 +544,11 @@
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-bold text-muted text-uppercase">Full Legal Name</label>
+                            <label asp-for="NewStudent.FullName" class="form-label small fw-bold text-muted text-uppercase">Full Legal Name</label>
                             <input asp-for="NewStudent.FullName" class="form-control form-control-modern" placeholder="e.g. Nguyen Van An" required />
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-bold text-muted text-uppercase">Academic Program</label>
+                            <label asp-for="NewStudent.Program" class="form-label small fw-bold text-muted text-uppercase">Academic Program</label>
                             <select asp-for="NewStudent.Program" class="form-select form-control-modern">
                                 <option value="Software Engineering">Software Engineering</option>
                                 <option value="Artificial Intelligence">Artificial Intelligence & Robotics</option>
@@ -554,8 +557,12 @@
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-bold text-muted text-uppercase">Institutional Email (Optional)</label>
+                            <label asp-for="NewStudent.Email" class="form-label small fw-bold text-muted text-uppercase">Institutional Email (Optional)</label>
                             <input asp-for="NewStudent.Email" type="email" class="form-control form-control-modern" placeholder="Leave blank to auto-generate" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="NewStudent.Password" class="form-label small fw-bold text-muted text-uppercase">Initial Password</label>
+                            <input asp-for="NewStudent.Password" type="password" minlength="8" class="form-control form-control-modern" placeholder="Min. 8 chars with 1 letter &amp; 1 digit" required />
                         </div>
                     </div>
                 </div>
@@ -602,7 +609,7 @@
                         </div>
                         <div class="col-12">
                             <label asp-for="NewFaculty.Password" class="form-label small fw-bold text-muted text-uppercase">Initial Password</label>
-                            <input asp-for="NewFaculty.Password" type="password" minlength="6" class="form-control form-control-modern" placeholder="Minimum 6 characters" required />
+                            <input asp-for="NewFaculty.Password" type="password" minlength="8" class="form-control form-control-modern" placeholder="Min. 8 chars with 1 letter &amp; 1 digit" required />
                             <div class="form-text small">Faculty signs in via <strong>Academic (Student / Faculty)</strong> using this email and password.</div>
                         </div>
                         @if (Model.Courses.Any())
@@ -628,6 +635,35 @@
                 <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
                     <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">Create Faculty Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Archive Student Confirmation -->
+<div class="modal fade" id="archiveStudentModal" tabindex="-1" aria-labelledby="archiveStudentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <h5 class="modal-title fw-bold text-dark" id="archiveStudentModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Archive Student Record
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="DeleteStudent" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="archiveStudentId" />
+                <div class="modal-body p-4 bg-white">
+                    <p class="mb-0 text-secondary">
+                        Are you sure you want to permanently archive the record for
+                        <strong class="text-dark" id="archiveStudentName"></strong>?
+                        This action cannot be undone.
+                    </p>
+                </div>
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Archive Student</button>
                 </div>
             </form>
         </div>
@@ -707,6 +743,17 @@
                     setValue('editCourseScheduleTime', data.courseSchedule);
                     setValue('editCourseRoom', data.courseRoom);
                     setValue('editCourseFacultyId', data.courseFacultyId || '');
+                });
+            }
+
+            const archiveModal = document.getElementById('archiveStudentModal');
+            if (archiveModal) {
+                archiveModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('archiveStudentId', data.studentId);
+                    const nameEl = document.getElementById('archiveStudentName');
+                    if (nameEl) nameEl.textContent = data.studentName || 'this student';
                 });
             }
 

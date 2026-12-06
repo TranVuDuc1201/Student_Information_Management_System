@@ -108,6 +108,41 @@ namespace SIMS.Tests
             });
             Assert.False(missingAdmin.Success);
             Assert.Equal(string.Empty, missingAdmin.Role);
+
+            // Generic neutral message prevents account enumeration
+            Assert.Equal("Invalid email/ID or password.", wrongPassword.Message);
+            Assert.Equal("Invalid email/ID or password.", missingAccount.Message);
+            Assert.Equal("Invalid email/ID or password.", missingAdmin.Message);
+        }
+
+        [Fact]
+        public async Task AuthenticateAsync_SuspendedStudentWithValidPassword_BlocksLoginAndRecordsWarningAuditLog()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent(
+                studentCode: "BH90099",
+                fullName: "Suspended Student",
+                email: "suspended@fpt.edu.vn",
+                password: "ValidPass123",
+                status: "Suspended");
+            context.Students.Add(student);
+            await context.SaveChangesAsync();
+
+            var service = new SqlAuthService(context);
+            var result = await service.AuthenticateAsync(new LoginViewModel
+            {
+                Username = "BH90099",
+                Password = "ValidPass123",
+                Role = UserRoleType.Academic
+            });
+
+            Assert.False(result.Success);
+            Assert.Contains("suspended", result.Message, System.StringComparison.OrdinalIgnoreCase);
+
+            var log = await context.AuditLogs.SingleAsync();
+            Assert.Equal("Suspended Login Blocked", log.Action);
+            Assert.Equal("Warning", log.Severity);
+            Assert.Contains("BH90099", log.TargetEntity);
         }
 
         [Fact]

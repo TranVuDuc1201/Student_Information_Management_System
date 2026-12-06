@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SIMS.Data;
 using SIMS.Models.Entities;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Factories;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Services.Implementations
@@ -94,8 +95,9 @@ namespace SIMS.Services.Implementations
             var totalStudents = await _context.Students.CountAsync();
             var totalFaculty = facultiesList.Count;
             var activeCourses = coursesList.Count;
-            var averageGpa = totalStudents > 0
-                ? Math.Round(await _context.Students.AverageAsync(s => s.Gpa), 2)
+            var gradedStudentsQuery = _context.Students.Where(s => s.Gpa > 0);
+            var averageGpa = await gradedStudentsQuery.AnyAsync()
+                ? Math.Round(await gradedStudentsQuery.AverageAsync(s => s.Gpa), 2, MidpointRounding.AwayFromZero)
                 : 0.0;
 
             var rawAuditLogs = await _context.AuditLogs.AsNoTracking()
@@ -154,8 +156,9 @@ namespace SIMS.Services.Implementations
             if (await UserEmailExistsAsync(email))
                 return (false, "Email is already registered to another SIMS account.");
 
-            var rawPassword = string.IsNullOrWhiteSpace(input.Password) ? "password123" : input.Password;
-            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(rawPassword, 11);
+            var (isValidPassword, passwordError) = Services.Helpers.PasswordPolicyHelper.Validate(input.Password);
+            if (!isValidPassword) return (false, passwordError);
+            var hashedPassword = Services.Helpers.PasswordPolicyHelper.Hash(input.Password);
 
             var student = new Student
             {
@@ -167,22 +170,16 @@ namespace SIMS.Services.Implementations
                 Program = string.IsNullOrWhiteSpace(input.Program) ? "Software Engineering" : input.Program.Trim(),
                 EnrollmentDate = input.EnrollmentDate,
                 Status = "Active",
-                Gpa = 3.50
+                Gpa = 0.00
             };
 
             await _context.Students.AddAsync(student);
 
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "New Student Created",
-                PerformedBy = "System Administrator",
-                Role = "Admin",
-                TargetEntity = $"Student: {student.StudentCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "New Student Created",
+                "System Administrator",
+                "Admin",
+                $"Student: {student.StudentCode}"));
 
             var result = await _context.SaveChangesAsync();
             return result > 0 ? (true, $"Student {student.StudentCode} registered successfully!") : (false, "Student could not be created.");
@@ -206,13 +203,7 @@ namespace SIMS.Services.Implementations
         private void AddUserUpdateAudit(string action, string adminName, string target, string severity = "Info")
         {
             var actor = string.IsNullOrWhiteSpace(adminName) ? "System Administrator" : adminName.Trim();
-            _context.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(), Action = action,
-                PerformedBy = actor.Length > 100 ? actor[..100] : actor,
-                Role = "Admin", TargetEntity = target.Length > 100 ? target[..100] : target,
-                Timestamp = DateTime.UtcNow, Severity = severity
-            });
+            _context.AuditLogs.Add(AuditLogFactory.Create(action, actor, "Admin", target, severity));
         }
 
         public async Task<(bool Success, string Message)> UpdateStudentAsync(UpdateStudentInputModel input, string adminName)
@@ -267,9 +258,15 @@ namespace SIMS.Services.Implementations
                 return (false, "Faculty Name and Institutional Email are required.");
             }
 
-            if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 6)
+            if (!IsValidUserEmail(input.Email.Trim()))
             {
-                return (false, "Password must be at least 6 characters long.");
+                return (false, "Invalid institutional email address.");
+            }
+
+            var (isValidPassword, passwordError) = Services.Helpers.PasswordPolicyHelper.Validate(input.Password);
+            if (!isValidPassword)
+            {
+                return (false, passwordError);
             }
 
             var normalizedEmail = input.Email.Trim().ToLowerInvariant();
@@ -284,7 +281,7 @@ namespace SIMS.Services.Implementations
                 return (false, $"The email '{input.Email.Trim()}' is already registered in SIMS.");
             }
 
-            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(input.Password, 11);
+            var hashedPassword = Services.Helpers.PasswordPolicyHelper.Hash(input.Password);
 
             var faculty = new Faculty
             {
@@ -313,19 +310,13 @@ namespace SIMS.Services.Implementations
                 }
             }
 
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "New Faculty Created",
-                PerformedBy = "System Administrator",
-                Role = "Admin",
-                TargetEntity = assignedCount > 0
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "New Faculty Created",
+                "System Administrator",
+                "Admin",
+                assignedCount > 0
                     ? $"Faculty: {faculty.FacultyName} ({faculty.Email}) | {assignedCount} course(s) assigned"
-                    : $"Faculty: {faculty.FacultyName} ({faculty.Email})",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-            await _context.AuditLogs.AddAsync(audit);
+                    : $"Faculty: {faculty.FacultyName} ({faculty.Email})"));
 
             await _context.SaveChangesAsync();
 
@@ -366,17 +357,11 @@ namespace SIMS.Services.Implementations
                 course.FacultyId = null;
             }
 
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Course Instructor Updated",
-                PerformedBy = "System Administrator",
-                Role = "Admin",
-                TargetEntity = $"Course: {course.CourseCode} -> {targetFacultyName}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Course Instructor Updated",
+                "System Administrator",
+                "Admin",
+                $"Course: {course.CourseCode} -> {targetFacultyName}"));
 
             await _context.SaveChangesAsync();
             return (true, $"Course {course.CourseCode} ({course.CourseName}) assigned to {targetFacultyName}.");
@@ -392,17 +377,11 @@ namespace SIMS.Services.Implementations
 
             _context.Students.Remove(student);
 
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Student Record Archived/Deleted",
-                PerformedBy = "System Administrator",
-                Role = "Admin",
-                TargetEntity = $"Student: {student.StudentCode} ({student.FullName})",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Warning"
-            };
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
+                "Student Record Archived/Deleted",
+                "System Administrator",
+                "Admin",
+                $"Student: {student.StudentCode} ({student.FullName})"));
 
             var result = await _context.SaveChangesAsync();
             return result > 0;

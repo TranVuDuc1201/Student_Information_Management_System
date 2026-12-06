@@ -171,5 +171,95 @@ namespace SIMS.Tests
             Assert.Equal("Warning", auditLog.Severity);
             Assert.Equal("Admin", auditLog.Role);
         }
+
+        [Fact]
+        public async Task CreateStudentAsync_NewStudentHasZeroInitialGpaAndValidPasswordRequired()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var service = new SqlAdminService(context);
+
+            var weakResult = await service.CreateStudentAsync(new CreateStudentInputModel
+            {
+                StudentCode = "BH60999",
+                FullName = "Weak Password Student",
+                Email = "weak@fpt.edu.vn",
+                Program = "Software Engineering",
+                Password = "123"
+            });
+            Assert.False(weakResult.Success);
+
+            var validResult = await service.CreateStudentAsync(new CreateStudentInputModel
+            {
+                StudentCode = "BH60998",
+                FullName = "New Zero GPA Student",
+                Email = "zerogpa@fpt.edu.vn",
+                Program = "Software Engineering",
+                Password = "ValidPass1"
+            });
+            Assert.True(validResult.Success);
+
+            var student = await context.Students.AsNoTracking().SingleAsync(s => s.StudentCode == "BH60998");
+            Assert.Equal(0.00, student.Gpa);
+        }
+
+        [Fact]
+        public async Task CreateFacultyAsync_InvalidEmailFormat_IsRejected()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var service = new SqlAdminService(context);
+
+            var result = await service.CreateFacultyAsync(new CreateFacultyInputModel
+            {
+                FacultyName = "Dr. Invalid Email",
+                Email = "not-an-email",
+                Department = "CS",
+                Password = "ValidPass1"
+            });
+
+            Assert.False(result.Success);
+            Assert.Contains("email", result.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task GetAuditLogsAsync_PaginatesCorrectlyWhileExportAuditLogsCsvExportsAllMatchingRowsWithBom()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            for (int i = 1; i <= 25; i++)
+            {
+                context.AuditLogs.Add(new SIMS.Models.Entities.AuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    Action = $"Action {i:00}",
+                    PerformedBy = "Admin",
+                    Role = "Admin",
+                    TargetEntity = $"Entity {i:00}",
+                    Timestamp = DateTime.UtcNow.AddMinutes(-i),
+                    Severity = i % 2 == 0 ? "Warning" : "Info"
+                });
+            }
+            await context.SaveChangesAsync();
+
+            var service = new SqlAdminService(context);
+
+            var page1 = await service.GetAuditLogsAsync(page: 1, pageSize: 20);
+            Assert.Equal(25, page1.TotalLogs);
+            Assert.Equal(20, page1.AuditLogs.Count);
+            Assert.Equal(2, page1.PaginatedLogs.TotalPages);
+            Assert.True(page1.PaginatedLogs.HasNextPage);
+
+            var page2 = await service.GetAuditLogsAsync(page: 2, pageSize: 20);
+            Assert.Equal(5, page2.AuditLogs.Count);
+            Assert.False(page2.PaginatedLogs.HasNextPage);
+
+            var (bytes, fileName) = await service.ExportAuditLogsCsvAsync();
+            Assert.EndsWith(".csv", fileName);
+            Assert.Equal(0xEF, bytes[0]);
+            Assert.Equal(0xBB, bytes[1]);
+            Assert.Equal(0xBF, bytes[2]);
+
+            var csvText = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+            var dataLines = csvText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(26, dataLines.Length); // 1 header + all 25 rows
+        }
     }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SIMS.Models.ViewModels;
 
 namespace SIMS.Controllers
@@ -37,6 +38,7 @@ namespace SIMS.Controllers
         // Change administrator password
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("AuthPolicy")]
         public async Task<IActionResult> ChangePassword(
             ChangeAdminPasswordInputModel input)
         {

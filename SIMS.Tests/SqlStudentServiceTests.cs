@@ -91,5 +91,122 @@ namespace SIMS.Tests
             Assert.Contains("finalized", dropResult.Message, StringComparison.OrdinalIgnoreCase);
             Assert.True(await context.Enrollments.AnyAsync(e => e.EnrollmentId == gradedEnrollment.EnrollmentId));
         }
+
+        [Fact]
+        public async Task EnrollAndDropCourseAsync_NonActiveStudent_IsBlocked()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH70004", email: "susp.student@fpt.edu.vn", status: "Suspended");
+            var course1 = TestDbContextFactory.CreateCourse("SUS101", "Suspended Test 1", credits: 3);
+            var course2 = TestDbContextFactory.CreateCourse("SUS102", "Suspended Test 2", credits: 3);
+            var existingEnrollment = TestDbContextFactory.CreateEnrollment(student.Id, course1.CourseId);
+
+            context.Students.Add(student);
+            context.Courses.AddRange(course1, course2);
+            context.Enrollments.Add(existingEnrollment);
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+
+            var enrollResult = await service.EnrollCourseAsync(student.Email, course2.CourseId);
+            Assert.False(enrollResult.Success);
+            Assert.Contains("active", enrollResult.Message, StringComparison.OrdinalIgnoreCase);
+
+            var dropResult = await service.DropCourseAsync(student.Email, existingEnrollment.EnrollmentId);
+            Assert.False(dropResult.Success);
+            Assert.Contains("active", dropResult.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task GetAccountSettingsAsync_SimilarStudentNames_DoesNotLeakAuditLogs()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var studentA = TestDbContextFactory.CreateStudent("BH70010", fullName: "Nguyen Van An", email: "an.nv@fpt.edu.vn");
+            var studentB = TestDbContextFactory.CreateStudent("BH70011", fullName: "Nguyen Van Anh", email: "anh.nv@fpt.edu.vn");
+            context.Students.AddRange(studentA, studentB);
+
+            context.AuditLogs.Add(new SIMS.Models.Entities.AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = "Password Changed",
+                PerformedBy = "Nguyen Van Anh (BH70011)",
+                Role = "Student",
+                TargetEntity = "Student: BH70011",
+                Timestamp = DateTime.UtcNow,
+                Severity = "Warning"
+            });
+            context.AuditLogs.Add(new SIMS.Models.Entities.AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = "Course Enrolled",
+                PerformedBy = "Nguyen Van An (BH70010)",
+                Role = "Student",
+                TargetEntity = "Course: APDP301",
+                Timestamp = DateTime.UtcNow,
+                Severity = "Info"
+            });
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var settingsA = await service.GetAccountSettingsAsync(studentA.Email);
+
+            Assert.Single(settingsA.RecentSecurityLogs);
+            Assert.Equal("Course Enrolled", settingsA.RecentSecurityLogs[0].Action);
+        }
+
+        [Fact]
+        public async Task EnrollCourseAsync_ScheduleOverlapWithExistingCourse_RejectsEnrollment()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH70020", email: "clash.student@fpt.edu.vn");
+            var existingCourse = TestDbContextFactory.CreateCourse("CLH101", "Morning Algorithms", credits: 3);
+            existingCourse.ScheduleTime = "Mon, Wed (09:00 - 11:00)";
+            var overlappingCourse = TestDbContextFactory.CreateCourse("CLH102", "Overlapping Networks", credits: 3);
+            overlappingCourse.ScheduleTime = "Wed, Fri (10:00 - 12:00)";
+
+            context.Students.Add(student);
+            context.Courses.AddRange(existingCourse, overlappingCourse);
+            context.Enrollments.Add(TestDbContextFactory.CreateEnrollment(student.Id, existingCourse.CourseId));
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var result = await service.EnrollCourseAsync(student.Email, overlappingCourse.CourseId);
+
+            Assert.False(result.Success);
+            Assert.Contains("conflict", result.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task DropCourseAsync_WithRecordedAttendance_IsBlocked()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH70021", email: "att.student@fpt.edu.vn");
+            var course = TestDbContextFactory.CreateCourse("ATT101", "Attendance Guard", credits: 3);
+            var enrollment = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId, status: "In Progress");
+            var attendance = new SIMS.Models.Entities.AttendanceRecord
+            {
+                Id = Guid.NewGuid(),
+                EnrollmentId = enrollment.EnrollmentId,
+                SessionNumber = 1,
+                SessionDate = DateTime.UtcNow.Date,
+                TimeSlot = "09:00 - 11:00",
+                Room = "Lab 101",
+                Status = "Present",
+                RecordedAt = DateTime.UtcNow
+            };
+
+            context.Students.Add(student);
+            context.Courses.Add(course);
+            context.Enrollments.Add(enrollment);
+            context.AttendanceRecords.Add(attendance);
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var result = await service.DropCourseAsync(student.Email, enrollment.EnrollmentId);
+
+            Assert.False(result.Success);
+            Assert.Contains("attendance", result.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.True(await context.Enrollments.AnyAsync(e => e.EnrollmentId == enrollment.EnrollmentId));
+        }
     }
 }

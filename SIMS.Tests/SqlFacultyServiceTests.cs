@@ -238,5 +238,93 @@ namespace SIMS.Tests
             Assert.Equal("Faculty Grades Submitted", auditLog.Action);
             Assert.Equal("Faculty", auditLog.Role);
         }
+
+        [Fact]
+        public async Task SaveGradesAsync_DraftActionWithPartialScores_PreservesNullsAndDoesNotPublishOrAlterGpa()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Draft", "draft@fpt.edu.vn");
+            var student = TestDbContextFactory.CreateStudent("BH80010", gpa: 3.50);
+            var course = TestDbContextFactory.CreateCourse("DRF101", "Draft Course", 3, faculty.FacultyId);
+            var enrollment = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId, status: "In Progress");
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.Courses.Add(course);
+            context.Enrollments.Add(enrollment);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+            var result = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course.CourseId,
+                SubmitAction = "draft",
+                Grades = new List<StudentGradeUpdateInput>
+                {
+                    new()
+                    {
+                        EnrollmentId = enrollment.EnrollmentId,
+                        AttendanceScore = 9.0,
+                        MidtermScore = 24.0,
+                        AssignmentScore = null,
+                        FinalScore = null,
+                        Note = "Midterm saved as draft"
+                    }
+                }
+            });
+
+            Assert.True(result.Success);
+
+            var saved = await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrollment.EnrollmentId);
+            Assert.Equal("Draft", saved.Status);
+            Assert.Equal(9.0, saved.AttendanceScore);
+            Assert.Equal(24.0, saved.MidtermScore);
+            Assert.Null(saved.AssignmentScore);
+            Assert.Null(saved.FinalScore);
+            Assert.Null(saved.TotalScore);
+            Assert.Equal("N/A", saved.LetterGrade);
+
+            var reloadedStudent = await context.Students.AsNoTracking().SingleAsync(s => s.Id == student.Id);
+            Assert.Equal(3.50, reloadedStudent.Gpa);
+            Assert.Equal(0, await context.Notifications.CountAsync());
+        }
+
+        [Fact]
+        public async Task SaveGradesAsync_PublishActionWithIncompleteScores_RejectsCleanly()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Pub", "pub@fpt.edu.vn");
+            var student = TestDbContextFactory.CreateStudent("BH80011", gpa: 0.00);
+            var course = TestDbContextFactory.CreateCourse("PUB101", "Publish Course", 3, faculty.FacultyId);
+            var enrollment = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId, status: "Draft");
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.Courses.Add(course);
+            context.Enrollments.Add(enrollment);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+            var result = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course.CourseId,
+                SubmitAction = "publish",
+                Grades = new List<StudentGradeUpdateInput>
+                {
+                    new()
+                    {
+                        EnrollmentId = enrollment.EnrollmentId,
+                        AttendanceScore = 9.0,
+                        MidtermScore = 24.0,
+                        AssignmentScore = null,
+                        FinalScore = null
+                    }
+                }
+            });
+
+            Assert.False(result.Success);
+            Assert.Contains("all 4", result.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(0, await context.Notifications.CountAsync());
+        }
     }
 }

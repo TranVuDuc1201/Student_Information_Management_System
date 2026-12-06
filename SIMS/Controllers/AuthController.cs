@@ -107,8 +107,16 @@ namespace SIMS.Controllers
             return View(model);
         }
 
-        [HttpGet]
-        [HttpPost]
+        [HttpGet("/Auth/Logout")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult LogoutMethodNotAllowed()
+        {
+            Response.Headers.Allow = "POST";
+            return StatusCode(StatusCodes.Status405MethodNotAllowed);
+        }
+
+        [HttpPost("/Auth/Logout")]
+        [ValidateAntiForgeryToken]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Logout()
         {

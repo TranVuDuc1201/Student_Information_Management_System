@@ -61,7 +61,8 @@ namespace SIMS.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnrollmentId", "SessionNumber");
+                    b.HasIndex("EnrollmentId", "SessionNumber")
+                        .IsUnique();
 
                     b.ToTable("AttendanceRecords");
 
@@ -200,6 +201,10 @@ namespace SIMS.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Severity");
+
+                    b.HasIndex("Timestamp");
+
                     b.ToTable("AuditLogs");
 
                     b.HasData(
@@ -248,6 +253,9 @@ namespace SIMS.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("CourseId");
+
+                    b.HasIndex("CourseCode")
+                        .IsUnique();
 
                     b.HasIndex("FacultyId");
 
@@ -384,6 +392,9 @@ namespace SIMS.Migrations
 
                     b.HasKey("FacultyId");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.ToTable("Faculties");
 
                     b.HasData(
@@ -475,7 +486,8 @@ namespace SIMS.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentId");
+                    b.HasIndex("StudentId", "Semester")
+                        .IsUnique();
 
                     b.ToTable("SemesterGpaHistories");
 
@@ -552,6 +564,12 @@ namespace SIMS.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("StudentCode")
+                        .IsUnique();
 
                     b.ToTable("Students");
 

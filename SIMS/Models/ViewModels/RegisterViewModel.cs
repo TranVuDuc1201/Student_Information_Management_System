@@ -25,7 +25,7 @@ namespace SIMS.Models.ViewModels
         public string Program { get; set; } = "Software Engineering";
 
         [Required(ErrorMessage = "Password is required")]
-        [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters")]
+        [StringLength(72, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters and include at least 1 letter and 1 digit")]
         [DataType(DataType.Password)]
         [Display(Name = "Password")]
         public string Password { get; set; } = string.Empty;

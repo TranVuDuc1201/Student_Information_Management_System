@@ -235,6 +235,38 @@
 
     });
 
+    // ==================================================
+    // 5. Reset Create Modals on Close (Preserve Edit Modals)
+    // ==================================================
+
+    document.addEventListener("hidden.bs.modal", function (event) {
+
+        const modal = event.target;
+        if (!(modal instanceof Element)) {
+            return;
+        }
+
+        // Skip Edit / Confirmation modals that populate fields dynamically
+        if (modal.hasAttribute("data-no-reset") ||
+            /^edit|^archive|^delete/i.test(modal.id || "")) {
+            return;
+        }
+
+        modal.querySelectorAll("form").forEach(function (form) {
+            form.reset();
+            form.classList.remove("was-validated");
+            form.querySelectorAll(".is-invalid, .is-valid, .input-validation-error").forEach(function (el) {
+                el.classList.remove("is-invalid", "is-valid", "input-validation-error");
+            });
+            form.querySelectorAll(".field-validation-error").forEach(function (el) {
+                el.textContent = "";
+                el.classList.remove("field-validation-error");
+                el.classList.add("field-validation-valid");
+            });
+        });
+
+    });
+
     // Initialize shared UI behavior.
     if (document.readyState === "loading") {
 

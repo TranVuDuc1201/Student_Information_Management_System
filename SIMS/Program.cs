@@ -1,5 +1,7 @@
-﻿using System;
+using System;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -37,6 +39,51 @@ namespace SIMS
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                     options.Cookie.SameSite = SameSiteMode.Strict;
+                    options.Events.OnValidatePrincipal = async context =>
+                    {
+                        var principal = context.Principal;
+                        var identifier = (principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? principal?.FindFirstValue(ClaimTypes.Email))?.Trim().ToLowerInvariant();
+                        var role = principal?.FindFirstValue(ClaimTypes.Role);
+
+                        if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(role))
+                        {
+                            context.RejectPrincipal();
+                            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                            return;
+                        }
+
+                        var db = context.HttpContext.RequestServices.GetRequiredService<SimsDbContext>();
+                        bool isValidAccount;
+
+                        if (string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var student = await db.Students.AsNoTracking()
+                                .FirstOrDefaultAsync(s => s.StudentCode.ToLower() == identifier || s.Email.ToLower() == identifier);
+                            isValidAccount = student != null && !string.Equals(student.Status, "Suspended", StringComparison.OrdinalIgnoreCase);
+                        }
+                        else if (string.Equals(role, "Faculty", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isValidAccount = await db.Faculties.AsNoTracking()
+                                .AnyAsync(f => f.Email.ToLower() == identifier || f.FacultyName.ToLower() == identifier);
+                        }
+                        else if (string.Equals(role, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isValidAccount = await db.SystemAdmins.AsNoTracking()
+                                .AnyAsync(a => a.Email.ToLower() == identifier);
+                        }
+                        else
+                        {
+                            isValidAccount = false;
+                        }
+
+                        if (!isValidAccount)
+                        {
+                            context.RejectPrincipal();
+                            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                        }
+                    };
                 });
 
             builder.Services.AddAuthorization();
@@ -96,10 +143,25 @@ namespace SIMS
                 };
             });
 
-            // 5. Register SQL Services
+            // 5. Register SQL Services (Composite + ISP Sub-Interfaces)
             builder.Services.AddScoped<IAuthService, SqlAuthService>();
-            builder.Services.AddScoped<IStudentService, SqlStudentService>();
-            builder.Services.AddScoped<IFacultyService, SqlFacultyService>();
+
+            builder.Services.AddScoped<SqlStudentService>();
+            builder.Services.AddScoped<IStudentService>(sp => sp.GetRequiredService<SqlStudentService>());
+            builder.Services.AddScoped<IStudentEnrollmentService>(sp => sp.GetRequiredService<SqlStudentService>());
+            builder.Services.AddScoped<IStudentAcademicService>(sp => sp.GetRequiredService<SqlStudentService>());
+            builder.Services.AddScoped<IStudentAccountService>(sp => sp.GetRequiredService<SqlStudentService>());
+            builder.Services.AddScoped<IStudentSupportService>(sp => sp.GetRequiredService<SqlStudentService>());
+
+            builder.Services.AddScoped<SqlFacultyService>();
+            builder.Services.AddScoped<IFacultyService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyGradebookService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyCoursesService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyAttendanceService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyRosterService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyAdvisingService>(sp => sp.GetRequiredService<SqlFacultyService>());
+            builder.Services.AddScoped<IFacultyAccountService>(sp => sp.GetRequiredService<SqlFacultyService>());
+
             builder.Services.AddScoped<IAdminService, SqlAdminService>();
 
             var app = builder.Build();
@@ -119,6 +181,8 @@ namespace SIMS
                 context.Response.Headers["X-Frame-Options"] = "DENY";
                 context.Response.Headers["Referrer-Policy"] =
                     "strict-origin-when-cross-origin";
+                context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
                 await next();
             });

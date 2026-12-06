@@ -37,14 +37,17 @@
                     <i class="bi bi-person-badge-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
                     <span class="small fw-semibold text-dark">@Model.FacultyName</span>
                 </div>
-                <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-none d-md-inline-flex align-items-center gap-1">
-                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
-                </a>
+                <form asp-controller="Auth" asp-action="Logout" method="post" class="d-none d-md-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-light border rounded-pill px-3 text-danger fw-semibold d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                    </button>
+                </form>
             </div>
         </header>
 
         <!-- Main Body -->
-        <main class="p-3 p-lg-4 overflow-auto">
+        <div class="p-3 p-lg-4 overflow-auto">
             <!-- Dismissible Feedback Alerts -->
             @if (TempData["SuccessMessage"] != null)
             {
@@ -116,8 +119,13 @@
                                         </a>
                                         @if (Model.StudentGrades.Any())
                                         {
-                                            <button type="submit" form="gradeSheetForm" class="btn btn-sm btn-primary-gradient rounded-pill px-3 py-2 fw-semibold">
-                                                <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i> Save &amp; Notify Students
+                                            <button type="submit" form="gradeSheetForm" name="SubmitAction" value="draft"
+                                                    class="btn btn-sm btn-outline-warning rounded-pill px-3 py-2 fw-semibold">
+                                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Save Draft
+                                            </button>
+                                            <button type="submit" form="gradeSheetForm" name="SubmitAction" value="publish"
+                                                    class="btn btn-sm btn-primary-gradient rounded-pill px-3 py-2 fw-semibold">
+                                                <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i> Publish Final Grades
                                             </button>
                                         }
                                     </div>
@@ -410,8 +418,20 @@
 
                                                 <!-- Status -->
                                                 <td class="text-center">
-                                                    <span class="badge cell-status @(row.Status == "Submitted" ? "badge-soft-success" : "badge-soft-warning") rounded-pill px-2 py-1 small">
-                                                        <i class="bi @(row.Status == "Submitted" ? "bi-check2-circle" : "bi-clock") me-1" aria-hidden="true"></i>@row.Status
+                                                    @{
+                                                        var statusBadgeClass = row.Status == "Submitted"
+                                                            ? "badge-soft-success"
+                                                            : row.Status == "Draft"
+                                                                ? "badge-soft-primary"
+                                                                : "badge-soft-warning";
+                                                        var statusIcon = row.Status == "Submitted"
+                                                            ? "bi-check2-circle"
+                                                            : row.Status == "Draft"
+                                                                ? "bi-pencil-square"
+                                                                : "bi-clock";
+                                                    }
+                                                    <span class="badge cell-status @statusBadgeClass rounded-pill px-2 py-1 small">
+                                                        <i class="bi @statusIcon me-1" aria-hidden="true"></i>@row.Status
                                                     </span>
                                                 </td>
 
@@ -442,15 +462,20 @@
                                         Saving updates SQL Server grades, recalculates student 4.0 GPAs, and sends notifications.
                                     </small>
                                 </div>
-                                <button type="submit" class="btn btn-primary-gradient px-4 py-2 rounded-pill fw-bold">
-                                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Save &amp; Notify Students
-                                </button>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="submit" name="SubmitAction" value="draft" class="btn btn-outline-warning px-4 py-2 rounded-pill fw-bold">
+                                        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i> Save Draft
+                                    </button>
+                                    <button type="submit" name="SubmitAction" value="publish" class="btn btn-primary-gradient px-4 py-2 rounded-pill fw-bold">
+                                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Publish Final Grades
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </form>
                 }
             }
-        </main>
+        </div>
     </div>
 </div>
 

@@ -133,20 +133,16 @@ namespace SIMS.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateFaculty(
-            AdminDashboardViewModel model)
+            [Bind(Prefix = "NewFaculty")] CreateFacultyInputModel input)
         {
-            if (model?.NewFaculty == null ||
-                string.IsNullOrWhiteSpace(model.NewFaculty.FacultyName) ||
-                string.IsNullOrWhiteSpace(model.NewFaculty.Email))
+            if (input == null || !ModelState.IsValid)
             {
-                TempData["ErrorMessage"] =
-                    "Faculty Name and Institutional Email are required.";
-
+                TempData["ErrorMessage"] = UserInputError();
                 return RedirectToAction("Dashboard");
             }
 
             var (success, message) =
-                await _adminService.CreateFacultyAsync(model.NewFaculty);
+                await _adminService.CreateFacultyAsync(input);
 
             if (success)
             {

@@ -77,9 +77,12 @@
             <div class="fw-bold small text-truncate text-dark">@Model.FullName</div>
             <div class="text-muted small" style="font-size: 0.75rem;">ID: @Model.StudentCode</div>
         </div>
-        <a asp-controller="Auth" asp-action="Logout" class="btn btn-sm btn-light ms-auto text-danger border" title="Sign Out" aria-label="Sign Out">
-            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-        </a>
+        <form asp-controller="Auth" asp-action="Logout" method="post" class="ms-auto flex-shrink-0">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-sm btn-light text-danger border" title="Sign Out" aria-label="Sign Out">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            </button>
+        </form>
     </div>
 </aside>
 
@@ -148,9 +151,12 @@
                     <div class="text-muted small" style="font-size: 0.75rem;">ID: @Model.StudentCode</div>
                 </div>
             </div>
-            <a asp-controller="Auth" asp-action="Logout" class="btn btn-outline-danger w-100 rounded-pill">
-                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Sign Out
-            </a>
+            <form asp-controller="Auth" asp-action="Logout" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-danger w-100 rounded-pill">
+                    <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Sign Out
+                </button>
+            </form>
         </div>
     </div>
 </div>

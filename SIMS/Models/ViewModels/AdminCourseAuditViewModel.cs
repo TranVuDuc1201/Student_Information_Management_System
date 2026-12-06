@@ -55,6 +55,9 @@ namespace SIMS.Models.ViewModels
 
         public int CriticalCount { get; set; }
 
+        public PaginatedList<SystemAuditLogViewModel> PaginatedLogs { get; set; } =
+            new(System.Array.Empty<SystemAuditLogViewModel>(), 0, 1, 20);
+
         public List<SystemAuditLogViewModel> AuditLogs { get; set; } = new();
     }
 

@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using SIMS.Models.Entities;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Factories;
+using SIMS.Services.Helpers;
 
 namespace SIMS.Services.Implementations
 {
@@ -73,6 +75,11 @@ namespace SIMS.Services.Implementations
                 return (false, "Credits must be between 1 and 6.");
             }
 
+            if (!ScheduleParser.Parse(scheduleTime).IsParsed)
+            {
+                return (false, "Invalid schedule format. Please use a format like 'Mon, Wed (09:00 - 11:30)'.");
+            }
+
             // Check duplicate course code
             var exists = await _context.Courses.AnyAsync(c =>
                 c.CourseCode.ToUpper() == courseCode &&
@@ -131,20 +138,11 @@ namespace SIMS.Services.Implementations
             }
 
             // Record administrative activity
-            var audit = new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = isNew ? "New Course Created" : "Course Updated",
-                PerformedBy = string.IsNullOrWhiteSpace(performedBy)
-                    ? "System Administrator"
-                    : performedBy,
-                Role = "Admin",
-                TargetEntity = $"Course: {course.CourseCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            };
-
-            await _context.AuditLogs.AddAsync(audit);
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                isNew ? "New Course Created" : "Course Updated",
+                string.IsNullOrWhiteSpace(performedBy) ? "System Administrator" : performedBy,
+                "Admin",
+                $"Course: {course.CourseCode}"));
             await _context.SaveChangesAsync();
 
             return (true, isNew

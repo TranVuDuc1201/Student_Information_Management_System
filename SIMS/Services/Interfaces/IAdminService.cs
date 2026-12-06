@@ -47,6 +47,13 @@ namespace SIMS.Services.Interfaces
         Task<AdminAuditLogsViewModel> GetAuditLogsAsync(
             string? role = null,
             string? severity = null,
+            string? search = null,
+            int page = 1,
+            int pageSize = 20);
+
+        Task<(byte[] Content, string FileName)> ExportAuditLogsCsvAsync(
+            string? role = null,
+            string? severity = null,
             string? search = null);
 
         // Member 3 - Task 3.3: Admin Settings

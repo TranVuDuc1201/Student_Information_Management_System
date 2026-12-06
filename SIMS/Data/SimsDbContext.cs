@@ -38,11 +38,26 @@ namespace SIMS.Data
             modelBuilder.Entity<Course>(entity =>
             {
                 entity.HasKey(c => c.CourseId);
+                entity.HasIndex(c => c.CourseCode).IsUnique();
 
                 entity.HasOne(c => c.Faculty)
                       .WithMany(f => f.AssignedCourses)
                       .HasForeignKey(c => c.FacultyId)
                       .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // 1b. Student & Faculty Unique Constraints
+            modelBuilder.Entity<Student>(entity =>
+            {
+                entity.HasKey(s => s.Id);
+                entity.HasIndex(s => s.StudentCode).IsUnique();
+                entity.HasIndex(s => s.Email).IsUnique();
+            });
+
+            modelBuilder.Entity<Faculty>(entity =>
+            {
+                entity.HasKey(f => f.FacultyId);
+                entity.HasIndex(f => f.Email).IsUnique();
             });
 
             // 2. Enrollment -> Student & Course Relationships (N:1 each with composite uniqueness)
@@ -68,6 +83,7 @@ namespace SIMS.Data
             modelBuilder.Entity<SemesterGpaHistory>(entity =>
             {
                 entity.HasKey(g => g.Id);
+                entity.HasIndex(g => new { g.StudentId, g.Semester }).IsUnique();
 
                 entity.HasOne(g => g.Student)
                       .WithMany(s => s.GpaHistories)
@@ -90,6 +106,8 @@ namespace SIMS.Data
             modelBuilder.Entity<AuditLog>(entity =>
             {
                 entity.HasKey(a => a.Id);
+                entity.HasIndex(a => a.Timestamp);
+                entity.HasIndex(a => a.Severity);
             });
 
             // 6. SystemAdmin Configuration
@@ -99,12 +117,13 @@ namespace SIMS.Data
                 entity.HasIndex(a => a.Email).IsUnique();
             });
 
-            // 7. AttendanceRecord -> Enrollment Relationship (N:1 with session index)
+            // 7. AttendanceRecord -> Enrollment Relationship (N:1 with unique session index)
             modelBuilder.Entity<AttendanceRecord>(entity =>
             {
                 entity.HasKey(a => a.Id);
 
-                entity.HasIndex(a => new { a.EnrollmentId, a.SessionNumber });
+                entity.HasIndex(a => new { a.EnrollmentId, a.SessionNumber })
+                      .IsUnique();
 
                 entity.HasOne(a => a.Enrollment)
                       .WithMany(e => e.AttendanceRecords)

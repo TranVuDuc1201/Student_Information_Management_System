@@ -32,7 +32,8 @@ namespace SIMS.Services.Helpers
             (@"\b(?:wed(?:nesday)?)\b", DayOfWeek.Wednesday),
             (@"\b(?:thu(?:r(?:s(?:day)?)?)?)\b", DayOfWeek.Thursday),
             (@"\b(?:fri(?:day)?)\b", DayOfWeek.Friday),
-            (@"\b(?:sat(?:urday)?)\b", DayOfWeek.Saturday)
+            (@"\b(?:sat(?:urday)?)\b", DayOfWeek.Saturday),
+            (@"\b(?:sun(?:day)?)\b", DayOfWeek.Sunday)
         };
 
         private static readonly Regex TimeRangeRegex = new(
@@ -46,7 +47,8 @@ namespace SIMS.Services.Helpers
             DayOfWeek.Wednesday,
             DayOfWeek.Thursday,
             DayOfWeek.Friday,
-            DayOfWeek.Saturday
+            DayOfWeek.Saturday,
+            DayOfWeek.Sunday
         };
 
         public static ParsedScheduleResult Parse(string? rawScheduleTime)
@@ -107,6 +109,31 @@ namespace SIMS.Services.Helpers
                 IsParsed = true,
                 Slots = slots
             };
+        }
+
+        public static bool HasOverlap(string? scheduleA, string? scheduleB)
+        {
+            var parsedA = Parse(scheduleA);
+            var parsedB = Parse(scheduleB);
+            if (!parsedA.IsParsed || !parsedB.IsParsed)
+            {
+                return false;
+            }
+
+            foreach (var slotA in parsedA.Slots)
+            {
+                foreach (var slotB in parsedB.Slots)
+                {
+                    if (slotA.DayOfWeek == slotB.DayOfWeek &&
+                        slotA.StartTime < slotB.EndTime &&
+                        slotB.StartTime < slotA.EndTime)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public static string GetDayShortName(DayOfWeek day) => day switch
