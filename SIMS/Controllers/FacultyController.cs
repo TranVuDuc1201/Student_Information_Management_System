@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Helpers;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Controllers
@@ -515,25 +516,12 @@ namespace SIMS.Controllers
                 var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
 
-                var claims = new List<Claim>
-                {
-                    new Claim(ClaimTypes.NameIdentifier, updatedEmail),
-                    new Claim(ClaimTypes.Email, updatedEmail),
-                    new Claim(ClaimTypes.Name, updatedFacultyName),
-                    new Claim(ClaimTypes.Role, "Faculty")
-                };
-
-                var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-                var authProperties = new AuthenticationProperties
-                {
-                    IsPersistent = isPersistent,
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(60)
-                };
-
-                await HttpContext.SignInAsync(
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    new ClaimsPrincipal(claimsIdentity),
-                    authProperties);
+                await AuthCookieHelper.SignInAsync(
+                    HttpContext,
+                    updatedEmail,
+                    updatedFacultyName,
+                    "Faculty",
+                    isPersistent);
 
                 TempData["SuccessMessage"] = message;
             }

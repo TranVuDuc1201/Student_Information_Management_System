@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SIMS.Services.Helpers
 {
@@ -13,11 +13,8 @@ namespace SIMS.Services.Helpers
 
             var sanitizedValue = value;
 
-            // Prevent spreadsheet formula injection.
-            if (sanitizedValue.StartsWith("=", StringComparison.Ordinal) ||
-                sanitizedValue.StartsWith("+", StringComparison.Ordinal) ||
-                sanitizedValue.StartsWith("-", StringComparison.Ordinal) ||
-                sanitizedValue.StartsWith("@", StringComparison.Ordinal))
+            // Prevent spreadsheet formula injection (OWASP CSV Injection).
+            if (sanitizedValue[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
             {
                 sanitizedValue = "'" + sanitizedValue;
             }

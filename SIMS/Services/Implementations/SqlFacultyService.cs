@@ -17,9 +17,6 @@ namespace SIMS.Services.Implementations
     public class SqlFacultyService : IFacultyService
     {
         private const int DefaultCourseCapacity = 40;
-        private const int PlannedSessionsPerCourse = 20;
-        private const int MaxAllowedAbsencesPerCourse = 4; // 20% of 20 sessions
-        private const double MinRequiredAttendanceRate = 80.0;
 
         private static readonly HashSet<string> AllowedAnnouncementCategories = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -471,11 +468,10 @@ namespace SIMS.Services.Implementations
                 double? attendanceRate = null;
                 if (allAttendance.Any())
                 {
-                    int attendedCount = allAttendance.Count(a =>
-                        string.Equals(a.Status, "Present", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(a.Status, "Late", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(a.Status, "Excused", StringComparison.OrdinalIgnoreCase));
-                    attendanceRate = Math.Round((double)attendedCount / allAttendance.Count * 100.0, 1);
+                    int presentCount = allAttendance.Count(a => string.Equals(a.Status, "Present", StringComparison.OrdinalIgnoreCase));
+                    int lateCount = allAttendance.Count(a => string.Equals(a.Status, "Late", StringComparison.OrdinalIgnoreCase));
+                    int excusedCount = allAttendance.Count(a => string.Equals(a.Status, "Excused", StringComparison.OrdinalIgnoreCase));
+                    attendanceRate = AttendancePolicyHelper.CalculateAttendanceRate(presentCount, lateCount, excusedCount, allAttendance.Count);
                 }
 
                 var initialsPreview = enrollments
@@ -724,7 +720,7 @@ namespace SIMS.Services.Implementations
                 AssignedCoursesCount = courseOptions.Count,
                 PendingAdvisingCount = pendingAdvisingCount,
                 AssignedCourses = courseOptions,
-                PlannedSessionsCount = PlannedSessionsPerCourse
+                PlannedSessionsCount = AttendancePolicyHelper.DefaultTotalSessions
             };
 
             if (!ownedCourses.Any())
@@ -820,12 +816,10 @@ namespace SIMS.Services.Implementations
                 int cExcused = records.Count(r => string.Equals(r.Status, "Excused", StringComparison.OrdinalIgnoreCase));
                 int cAbsent = records.Count(r => string.Equals(r.Status, "Absent", StringComparison.OrdinalIgnoreCase));
 
-                double cRate = cTotal > 0
-                    ? Math.Round((double)(cPresent + cLate + cExcused) / cTotal * 100.0, 1)
-                    : 0.0;
+                double cRate = AttendancePolicyHelper.CalculateAttendanceRate(cPresent, cLate, cExcused, cTotal);
 
-                int remainingAbsences = Math.Max(0, MaxAllowedAbsencesPerCourse - cAbsent);
-                bool isAtRisk = cTotal > 0 && (cRate < MinRequiredAttendanceRate || cAbsent > MaxAllowedAbsencesPerCourse);
+                int remainingAbsences = AttendancePolicyHelper.CalculateRemainingAllowedAbsences(cAbsent);
+                bool isAtRisk = AttendancePolicyHelper.IsAtRisk(cRate, cAbsent, cTotal);
 
                 if (cTotal > 0)
                 {
@@ -989,24 +983,21 @@ namespace SIMS.Services.Implementations
 
                 processedCount++;
 
-                // Recalculate cumulative attendance rate (exact policy from SqlStudentService)
+                // Recalculate cumulative attendance rate via AttendancePolicyHelper
                 var allRecs = enrollment.AttendanceRecords;
                 int totalSessions = allRecs.Count;
-                int attendedCount = allRecs.Count(r =>
-                    string.Equals(r.Status, "Present", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(r.Status, "Late", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(r.Status, "Excused", StringComparison.OrdinalIgnoreCase));
+                int presentCount = allRecs.Count(r => string.Equals(r.Status, "Present", StringComparison.OrdinalIgnoreCase));
+                int lateCount = allRecs.Count(r => string.Equals(r.Status, "Late", StringComparison.OrdinalIgnoreCase));
+                int excusedCount = allRecs.Count(r => string.Equals(r.Status, "Excused", StringComparison.OrdinalIgnoreCase));
                 int absentCount = allRecs.Count(r =>
                     string.Equals(r.Status, "Absent", StringComparison.OrdinalIgnoreCase));
 
-                double rate = totalSessions > 0
-                    ? Math.Round((double)attendedCount / totalSessions * 100.0, 1)
-                    : 0.0;
+                double rate = AttendancePolicyHelper.CalculateAttendanceRate(presentCount, lateCount, excusedCount, totalSessions);
 
                 // Optional Gradebook Attendance Score Sync (0.0 - 10.0)
                 if (input.SyncAttendanceScoreToGradebook && totalSessions > 0)
                 {
-                    enrollment.AttendanceScore = Math.Round(rate / 10.0, 1);
+                    enrollment.AttendanceScore = AttendancePolicyHelper.CalculateAttendanceScore(rate);
 
                     if (string.Equals(enrollment.Status, "Submitted", StringComparison.OrdinalIgnoreCase))
                     {
@@ -1024,7 +1015,7 @@ namespace SIMS.Services.Implementations
                 // Notify student when marked Absent
                 if (string.Equals(normalizedStatus, "Absent", StringComparison.OrdinalIgnoreCase))
                 {
-                    bool isAtRisk = rate < MinRequiredAttendanceRate || absentCount > MaxAllowedAbsencesPerCourse;
+                    bool isAtRisk = AttendancePolicyHelper.IsAtRisk(rate, absentCount, totalSessions);
                     string baseMsg = $"You were marked Absent for {course.CourseCode} Session #{input.SessionNumber} on {utcSessionDate:MMM dd, yyyy} ({cleanTimeSlot}). Current attendance: {rate:0.0}%.";
                     string fullMsg = isAtRisk
                         ? $"{baseMsg} Warning: Your attendance rate is below the 80% minimum threshold — exam eligibility is at risk."
@@ -1158,13 +1149,11 @@ namespace SIMS.Services.Implementations
                 int cExcused = recs.Count(r => string.Equals(r.Status, "Excused", StringComparison.OrdinalIgnoreCase));
                 int cAbsent = recs.Count(r => string.Equals(r.Status, "Absent", StringComparison.OrdinalIgnoreCase));
 
-                double cRate = cTotal > 0
-                    ? Math.Round((double)(cPresent + cLate + cExcused) / cTotal * 100.0, 1)
-                    : 0.0;
+                double cRate = AttendancePolicyHelper.CalculateAttendanceRate(cPresent, cLate, cExcused, cTotal);
 
                 string eligibility = cTotal == 0
                     ? "Pending"
-                    : (cRate < MinRequiredAttendanceRate || cAbsent > MaxAllowedAbsencesPerCourse ? "At Risk" : "Eligible");
+                    : (AttendancePolicyHelper.IsAtRisk(cRate, cAbsent, cTotal) ? "At Risk" : "Eligible");
 
                 var bySession = recs.ToDictionary(r => r.SessionNumber, r => r.Status);
 
@@ -1268,11 +1257,9 @@ namespace SIMS.Services.Implementations
                     int cExcused = records.Count(r => string.Equals(r.Status, "Excused", StringComparison.OrdinalIgnoreCase));
                     int cAbsent = records.Count(r => string.Equals(r.Status, "Absent", StringComparison.OrdinalIgnoreCase));
 
-                    double cRate = cTotal > 0
-                        ? Math.Round((double)(cPresent + cLate + cExcused) / cTotal * 100.0, 1)
-                        : 0.0;
+                    double cRate = AttendancePolicyHelper.CalculateAttendanceRate(cPresent, cLate, cExcused, cTotal);
 
-                    int remainingAbsences = Math.Max(0, MaxAllowedAbsencesPerCourse - cAbsent);
+                    int remainingAbsences = AttendancePolicyHelper.CalculateRemainingAllowedAbsences(cAbsent);
 
                     bool isGraded = string.Equals(enrollment.Status, "Submitted", StringComparison.OrdinalIgnoreCase) &&
                                     enrollment.TotalScore.HasValue;
@@ -1281,7 +1268,7 @@ namespace SIMS.Services.Implementations
                         ? (!string.IsNullOrWhiteSpace(enrollment.LetterGrade) ? enrollment.LetterGrade : GradingHelper.GetLetterGrade(enrollment.TotalScore!.Value))
                         : "N/A";
 
-                    bool attendanceRisk = cTotal > 0 && (cRate < MinRequiredAttendanceRate || cAbsent > MaxAllowedAbsencesPerCourse);
+                    bool attendanceRisk = AttendancePolicyHelper.IsAtRisk(cRate, cAbsent, cTotal);
                     bool gradeRisk = isGraded && enrollment.TotalScore!.Value < 60.0;
                     bool isAtRisk = attendanceRisk || gradeRisk;
 
