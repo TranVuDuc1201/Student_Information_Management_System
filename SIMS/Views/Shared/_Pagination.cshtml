@@ -1,0 +1,154 @@
+@model SIMS.Models.ViewModels.IPaginatedList
+@using Microsoft.AspNetCore.Http
+
+@if (Model != null && Model.TotalCount > 0)
+{
+    var requestPath = Context.Request.Path.HasValue ? Context.Request.Path.Value! : string.Empty;
+
+    string BuildPageUrl(int targetPage)
+    {
+        var queryItems = new List<KeyValuePair<string, string?>>();
+
+        foreach (var pair in Context.Request.Query)
+        {
+            if (string.Equals(pair.Key, "page", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (var val in pair.Value)
+            {
+                queryItems.Add(new KeyValuePair<string, string?>(pair.Key, val));
+            }
+        }
+
+        queryItems.Add(new KeyValuePair<string, string?>("page", targetPage.ToString()));
+        var queryString = QueryString.Create(queryItems);
+        return $"{requestPath}{queryString}";
+    }
+
+    var pageTokens = new List<int?>();
+    if (Model.TotalPages <= 7)
+    {
+        for (int p = 1; p <= Model.TotalPages; p++)
+        {
+            pageTokens.Add(p);
+        }
+    }
+    else
+    {
+        pageTokens.Add(1);
+
+        int windowStart = Math.Max(2, Model.PageIndex - 1);
+        int windowEnd = Math.Min(Model.TotalPages - 1, Model.PageIndex + 1);
+
+        if (windowStart > 2)
+        {
+            pageTokens.Add(null);
+        }
+
+        for (int p = windowStart; p <= windowEnd; p++)
+        {
+            pageTokens.Add(p);
+        }
+
+        if (windowEnd < Model.TotalPages - 1)
+        {
+            pageTokens.Add(null);
+        }
+
+        pageTokens.Add(Model.TotalPages);
+    }
+
+    <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 mt-4 px-3 py-2 rounded-4"
+         style="background: var(--glass-bg); border: 1px solid var(--glass-border-warm); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow);">
+        <div class="small text-muted fw-medium">
+            Showing
+            <strong class="text-dark">@Model.FirstItemIndex–@Model.LastItemIndex</strong>
+            of
+            <strong class="text-dark">@Model.TotalCount</strong>
+            @(Model.TotalCount == 1 ? "entry" : "entries")
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Pagination">
+                <ul class="pagination pagination-sm mb-0 gap-1 flex-wrap justify-content-center">
+                    <li class="page-item @(Model.HasPreviousPage ? string.Empty : "disabled")">
+                        @if (Model.HasPreviousPage)
+                        {
+                            <a class="page-link rounded-pill border px-3 fw-semibold"
+                               href="@BuildPageUrl(Model.PageIndex - 1)"
+                               aria-label="Previous page"
+                               style="color: var(--sims-primary-text); border-color: var(--sims-primary-border) !important; background: var(--sims-surface);">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                <span class="d-none d-sm-inline ms-1">Prev</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="page-link rounded-pill border px-3 fw-semibold"
+                                  aria-disabled="true"
+                                  style="color: var(--color-stone-400); border-color: var(--sims-border-subtle) !important; background: var(--color-stone-50);">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                <span class="d-none d-sm-inline ms-1">Prev</span>
+                            </span>
+                        }
+                    </li>
+
+                    @foreach (var token in pageTokens)
+                    {
+                        if (!token.HasValue)
+                        {
+                            <li class="page-item disabled" aria-hidden="true">
+                                <span class="page-link rounded-pill border-0 bg-transparent px-2 text-muted fw-semibold">&hellip;</span>
+                            </li>
+                        }
+                        else if (token.Value == Model.PageIndex)
+                        {
+                            <li class="page-item active" aria-current="page">
+                                <span class="page-link rounded-pill border-0 px-3 fw-bold text-white shadow-sm"
+                                      style="background: var(--sims-gradient-accent);">
+                                    @token.Value
+                                </span>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="page-item">
+                                <a class="page-link rounded-pill border px-3 fw-semibold"
+                                   href="@BuildPageUrl(token.Value)"
+                                   aria-label="Page @token.Value"
+                                   style="color: var(--sims-text-secondary); border-color: var(--sims-primary-border) !important; background: var(--sims-surface);">
+                                    @token.Value
+                                </a>
+                            </li>
+                        }
+                    }
+
+                    <li class="page-item @(Model.HasNextPage ? string.Empty : "disabled")">
+                        @if (Model.HasNextPage)
+                        {
+                            <a class="page-link rounded-pill border px-3 fw-semibold"
+                               href="@BuildPageUrl(Model.PageIndex + 1)"
+                               aria-label="Next page"
+                               style="color: var(--sims-primary-text); border-color: var(--sims-primary-border) !important; background: var(--sims-surface);">
+                                <span class="d-none d-sm-inline me-1">Next</span>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="page-link rounded-pill border px-3 fw-semibold"
+                                  aria-disabled="true"
+                                  style="color: var(--color-stone-400); border-color: var(--sims-border-subtle) !important; background: var(--color-stone-50);">
+                                <span class="d-none d-sm-inline me-1">Next</span>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </span>
+                        }
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}
