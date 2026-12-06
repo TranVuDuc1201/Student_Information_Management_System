@@ -1,11 +1,13 @@
 @model SIMS.Models.ViewModels.AdminSidebarViewModel
 @{
     bool isDashboard = string.Equals(Model.ActiveMenu, "Dashboard", StringComparison.OrdinalIgnoreCase);
+    bool isAuditLogs = string.Equals(Model.ActiveMenu, "AuditLogs", StringComparison.OrdinalIgnoreCase);
+    bool isSettings = string.Equals(Model.ActiveMenu, "Settings", StringComparison.OrdinalIgnoreCase);
     string displayAdminName = string.IsNullOrWhiteSpace(Model.AdminName) ? "System Administrator" : Model.AdminName;
 }
 
 <!-- Desktop Sticky Sidebar -->
-<aside class="portal-sidebar d-none d-lg-flex flex-column p-3 position-sticky top-0" style="width: 280px; height: 100vh;" aria-label="Admin Portal Navigation">
+<aside class="portal-sidebar d-none d-lg-flex flex-column flex-shrink-0 p-3 position-sticky top-0" style="width: 280px; height: 100vh;" aria-label="Admin Portal Navigation">
     <!-- Brand -->
     <a asp-controller="Admin" asp-action="Dashboard" class="d-flex align-items-center gap-3 px-2 mb-4 pb-3 border-bottom text-decoration-none" style="border-color: var(--color-orange-200) !important;">
         <div class="brand-icon">
@@ -25,24 +27,42 @@
             <i class="bi bi-speedometer2" aria-hidden="true"></i>
             <span>Dashboard Overview</span>
         </a>
-        <a href="#studentRegistry" class="sidebar-nav-item">
+        <a href="@(isDashboard ? "#studentRegistry" : Url.Action("Dashboard", "Admin") + "#studentRegistry")" class="sidebar-nav-item">
             <i class="bi bi-people-fill" aria-hidden="true"></i>
             <span>Student Management</span>
-            <span class="badge rounded-pill badge-soft-primary ms-auto" aria-label="@Model.TotalStudents total students">@Model.TotalStudents</span>
+            @if (isDashboard)
+            {
+                <span class="badge rounded-pill badge-soft-primary ms-auto" aria-label="@Model.TotalStudents total students">@Model.TotalStudents</span>
+            }
         </a>
-        <a href="#facultyRegistry" class="sidebar-nav-item">
+        <a href="@(isDashboard ? "#facultyRegistry" : Url.Action("Dashboard", "Admin") + "#facultyRegistry")" class="sidebar-nav-item">
             <i class="bi bi-person-workspace" aria-hidden="true"></i>
             <span>Faculty &amp; Instructors</span>
-            <span class="badge rounded-pill badge-soft-info ms-auto" aria-label="@Model.TotalFaculty total faculty">@Model.TotalFaculty</span>
+            @if (isDashboard)
+            {
+                <span class="badge rounded-pill badge-soft-info ms-auto" aria-label="@Model.TotalFaculty total faculty">@Model.TotalFaculty</span>
+            }
         </a>
-        <a href="#courseAssignments" class="sidebar-nav-item">
+        <a href="@(isDashboard ? "#courseAssignments" : Url.Action("Dashboard", "Admin") + "#courseAssignments")" class="sidebar-nav-item">
             <i class="bi bi-book-half" aria-hidden="true"></i>
             <span>Curriculum &amp; Courses</span>
-            <span class="badge rounded-pill badge-soft-warning ms-auto" aria-label="@Model.ActiveCourses active courses">@Model.ActiveCourses</span>
+            @if (isDashboard)
+            {
+                <span class="badge rounded-pill badge-soft-warning ms-auto" aria-label="@Model.ActiveCourses active courses">@Model.ActiveCourses</span>
+            }
         </a>
-        <a href="#auditLogsSection" class="sidebar-nav-item">
+        <a asp-controller="Admin" asp-action="AuditLogs"
+           class="sidebar-nav-item @(isAuditLogs ? "active" : "")"
+           aria-current="@(isAuditLogs ? "page" : null)">
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <span>Audit &amp; Security Logs</span>
+        </a>
+
+        <a asp-controller="Admin" asp-action="Settings"
+           class="sidebar-nav-item @(isSettings ? "active" : "")"
+           aria-current="@(isSettings ? "page" : null)">
+            <i class="bi bi-gear-fill" aria-hidden="true"></i>
+            <span>System Parameters</span>
         </a>
     </nav>
 
@@ -80,24 +100,42 @@
                 <i class="bi bi-speedometer2" aria-hidden="true"></i>
                 <span>Dashboard Overview</span>
             </a>
-            <a href="#studentRegistry" class="sidebar-nav-item mobile-admin-nav-link">
+            <a href="@(isDashboard ? "#studentRegistry" : Url.Action("Dashboard", "Admin") + "#studentRegistry")" class="sidebar-nav-item mobile-admin-nav-link">
                 <i class="bi bi-people-fill" aria-hidden="true"></i>
                 <span>Student Management</span>
-                <span class="badge rounded-pill badge-soft-primary ms-auto">@Model.TotalStudents</span>
+                @if (isDashboard)
+                {
+                    <span class="badge rounded-pill badge-soft-primary ms-auto">@Model.TotalStudents</span>
+                }
             </a>
-            <a href="#facultyRegistry" class="sidebar-nav-item mobile-admin-nav-link">
+            <a href="@(isDashboard ? "#facultyRegistry" : Url.Action("Dashboard", "Admin") + "#facultyRegistry")" class="sidebar-nav-item mobile-admin-nav-link">
                 <i class="bi bi-person-workspace" aria-hidden="true"></i>
                 <span>Faculty &amp; Instructors</span>
-                <span class="badge rounded-pill badge-soft-info ms-auto">@Model.TotalFaculty</span>
+                @if (isDashboard)
+                {
+                    <span class="badge rounded-pill badge-soft-info ms-auto">@Model.TotalFaculty</span>
+                }
             </a>
-            <a href="#courseAssignments" class="sidebar-nav-item mobile-admin-nav-link">
+            <a href="@(isDashboard ? "#courseAssignments" : Url.Action("Dashboard", "Admin") + "#courseAssignments")" class="sidebar-nav-item mobile-admin-nav-link">
                 <i class="bi bi-book-half" aria-hidden="true"></i>
                 <span>Curriculum &amp; Courses</span>
-                <span class="badge rounded-pill badge-soft-warning ms-auto">@Model.ActiveCourses</span>
+                @if (isDashboard)
+                {
+                    <span class="badge rounded-pill badge-soft-warning ms-auto">@Model.ActiveCourses</span>
+                }
             </a>
-            <a href="#auditLogsSection" class="sidebar-nav-item mobile-admin-nav-link">
+            <a asp-controller="Admin" asp-action="AuditLogs"
+               class="sidebar-nav-item mobile-admin-nav-link @(isAuditLogs ? "active" : "")"
+               aria-current="@(isAuditLogs ? "page" : null)">
                 <i class="bi bi-clock-history" aria-hidden="true"></i>
                 <span>Audit &amp; Security Logs</span>
+            </a>
+
+            <a asp-controller="Admin" asp-action="Settings"
+               class="sidebar-nav-item mobile-admin-nav-link @(isSettings ? "active" : "")"
+               aria-current="@(isSettings ? "page" : null)">
+                <i class="bi bi-gear-fill" aria-hidden="true"></i>
+                <span>System Parameters</span>
             </a>
         </nav>
 

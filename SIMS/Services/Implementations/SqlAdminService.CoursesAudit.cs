@@ -1,0 +1,141 @@
+
+using System;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using SIMS.Models.Entities;
+using SIMS.Models.ViewModels;
+
+namespace SIMS.Services.Implementations
+{
+    public partial class SqlAdminService
+    {
+        // Create a new course
+        public async Task<(bool Success, string Message)> CreateCourseAsync(
+            CreateCourseInputModel input, string performedBy)
+        {
+            return await SaveCourseAsync(input, null, performedBy);
+        }
+
+        // Update an existing course
+        public async Task<(bool Success, string Message)> UpdateCourseAsync(
+            UpdateCourseInputModel input, string performedBy)
+        {
+            if (input.CourseId == Guid.Empty)
+            {
+                return (false, "Invalid course ID.");
+            }
+
+            return await SaveCourseAsync(
+                input, input.CourseId, performedBy);
+        }
+
+        // Shared validation and persistence logic
+        private async Task<(bool Success, string Message)> SaveCourseAsync(
+            CreateCourseInputModel input,
+            Guid? courseId,
+            string performedBy)
+        {
+            if (string.IsNullOrWhiteSpace(input.CourseCode) ||
+                string.IsNullOrWhiteSpace(input.CourseName))
+            {
+                return (false, "Course code and name are required.");
+            }
+
+            var courseCode = input.CourseCode.Trim().ToUpperInvariant();
+            var courseName = input.CourseName.Trim();
+            var scheduleTime = input.ScheduleTime?.Trim() ?? string.Empty;
+            var room = input.Room?.Trim() ?? string.Empty;
+
+            if (courseCode.Length > 20 ||
+                courseName.Length > 200 ||
+                scheduleTime.Length > 100 ||
+                room.Length > 100)
+            {
+                return (false, "Course information exceeds the allowed length.");
+            }
+
+            if (input.Credits < 1 || input.Credits > 6)
+            {
+                return (false, "Credits must be between 1 and 6.");
+            }
+
+            // Check duplicate course code
+            var exists = await _context.Courses.AnyAsync(c =>
+                c.CourseCode.ToUpper() == courseCode &&
+                (!courseId.HasValue || c.CourseId != courseId.Value));
+
+            if (exists)
+            {
+                return (false, $"Course code {courseCode} already exists.");
+            }
+
+            // Validate faculty assignment
+            if (input.FacultyId.HasValue)
+            {
+                var facultyExists = await _context.Faculties.AnyAsync(
+                    f => f.FacultyId == input.FacultyId.Value);
+
+                if (!facultyExists)
+                {
+                    return (false, "Selected faculty member was not found.");
+                }
+            }
+
+            Course course;
+            bool isNew = !courseId.HasValue;
+
+            if (isNew)
+            {
+                course = new Course
+                {
+                    CourseId = Guid.NewGuid()
+                };
+            }
+            else
+            {
+                var existingCourse = await _context.Courses.FindAsync(
+                    courseId!.Value);
+
+                if (existingCourse == null)
+                {
+                    return (false, "Course not found.");
+                }
+
+                course = existingCourse;
+            }
+
+            course.CourseCode = courseCode;
+            course.CourseName = courseName;
+            course.Credits = input.Credits;
+            course.ScheduleTime = scheduleTime;
+            course.Room = room;
+            course.FacultyId = input.FacultyId;
+
+            if (isNew)
+            {
+                await _context.Courses.AddAsync(course);
+            }
+
+            // Record administrative activity
+            var audit = new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                Action = isNew ? "New Course Created" : "Course Updated",
+                PerformedBy = string.IsNullOrWhiteSpace(performedBy)
+                    ? "System Administrator"
+                    : performedBy,
+                Role = "Admin",
+                TargetEntity = $"Course: {course.CourseCode}",
+                Timestamp = DateTime.UtcNow,
+                Severity = "Info"
+            };
+
+            await _context.AuditLogs.AddAsync(audit);
+            await _context.SaveChangesAsync();
+
+            return (true, isNew
+                ? $"Course {courseCode} created successfully!"
+                : $"Course {courseCode} updated successfully!");
+        }
+    }
+}
