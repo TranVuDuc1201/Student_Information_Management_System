@@ -1,9 +1,23 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SIMS.Services.Helpers
 {
     public static class CsvExportHelper
     {
+        private static readonly Regex DisallowedFileNameCharsRegex = new(@"[^A-Za-z0-9_-]", RegexOptions.Compiled);
+
+        public static string SanitizeFileNameSegment(string? raw, string fallback)
+        {
+            var cleaned = DisallowedFileNameCharsRegex.Replace((raw ?? string.Empty).Trim(), string.Empty);
+            if (cleaned.Length > 40)
+            {
+                cleaned = cleaned[..40];
+            }
+
+            return string.IsNullOrEmpty(cleaned) ? fallback : cleaned;
+        }
+
         public static string EscapeCsvField(string? value)
         {
             if (string.IsNullOrEmpty(value))

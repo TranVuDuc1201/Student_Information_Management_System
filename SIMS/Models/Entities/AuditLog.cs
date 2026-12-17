@@ -24,6 +24,10 @@ namespace SIMS.Models.Entities
 
         [MaxLength(20)]
         public string Severity { get; set; } = "Info";
+
+        public Guid? ActorUserId { get; set; }
+
+        public Guid? TargetUserId { get; set; }
     }
 }
 

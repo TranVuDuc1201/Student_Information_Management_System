@@ -28,15 +28,14 @@ namespace SIMS.Controllers
             // If already authenticated, redirect to appropriate portal
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (User.IsInRole("SystemAdmin") || User.IsInRole("Admin")) return RedirectToAction("Index", "Admin");
-                if (User.IsInRole("Faculty")) return RedirectToAction("Index", "Faculty");
-                return RedirectToAction("Index", "Student");
+                return RedirectToAuthenticatedPortal();
             }
 
             var model = new LoginViewModel
             {
                 ReturnUrl = returnUrl,
-                Role = UserRoleType.Academic // Default selected role: Academic
+                Role = UserRoleType.Academic, // Default selected role: Academic
+                ErrorMessage = TempData["ErrorMessage"] as string
             };
             return View(model);
         }
@@ -59,7 +58,9 @@ namespace SIMS.Controllers
                     result.Identifier,
                     result.FullName,
                     result.Role,
-                    model.RememberMe);
+                    model.RememberMe,
+                    result.Email,
+                    result.SecurityStamp);
 
                 TempData["SuccessMessage"] = result.Message;
 
@@ -80,7 +81,7 @@ namespace SIMS.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Student");
+                return RedirectToAuthenticatedPortal();
             }
 
             return View(new RegisterViewModel());
@@ -120,11 +121,8 @@ namespace SIMS.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Logout()
         {
-            // Sign out from cookie authentication
+            // Sign out from cookie authentication (expires the ASP.NET Core auth cookie)
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-
-            // Delete the authentication cookie explicitly
-            Response.Cookies.Delete(CookieAuthenticationDefaults.AuthenticationScheme);
 
             // Set anti-cache headers to prevent browser back-button caching
             Response.Headers.Append("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -133,6 +131,13 @@ namespace SIMS.Controllers
 
             TempData["SuccessMessage"] = "You have been signed out successfully.";
             return RedirectToAction("Login", "Auth");
+        }
+
+        private IActionResult RedirectToAuthenticatedPortal()
+        {
+            if (User.IsInRole("SystemAdmin") || User.IsInRole("Admin")) return RedirectToAction("Index", "Admin");
+            if (User.IsInRole("Faculty")) return RedirectToAction("Index", "Faculty");
+            return RedirectToAction("Index", "Student");
         }
     }
 }

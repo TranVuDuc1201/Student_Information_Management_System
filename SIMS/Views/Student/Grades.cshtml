@@ -9,10 +9,10 @@
     int totalDistributionBase = Math.Max(1, Model.GradedCoursesCount);
     var tierOrder = new[]
     {
-        new { Key = "A", Label = "A (90–100)", BadgeClass = "badge-soft-success", BarColor = "var(--sims-success)" },
-        new { Key = "B", Label = "B (75–89)", BadgeClass = "badge-soft-info", BarColor = "var(--sims-info)" },
-        new { Key = "C", Label = "C (65–74)", BadgeClass = "badge-soft-primary", BarColor = "var(--sims-primary)" },
-        new { Key = "D", Label = "D (50–64)", BadgeClass = "badge-soft-warning", BarColor = "var(--sims-warning)" },
+        new { Key = "A", Label = "A (80–100)", BadgeClass = "badge-soft-success", BarColor = "var(--sims-success)" },
+        new { Key = "B", Label = "B (70–79)", BadgeClass = "badge-soft-info", BarColor = "var(--sims-info)" },
+        new { Key = "C", Label = "C (60–69)", BadgeClass = "badge-soft-primary", BarColor = "var(--sims-primary)" },
+        new { Key = "D", Label = "D (50–59)", BadgeClass = "badge-soft-warning", BarColor = "var(--sims-warning)" },
         new { Key = "F", Label = "F (< 50)", BadgeClass = "badge-soft-danger", BarColor = "var(--sims-danger)" }
     };
 
@@ -812,7 +812,8 @@
 
             // 4. Interactive GPA What-If Simulator
             const baseGpa = @Model.CumulativeGpa.ToString(CultureInfo.InvariantCulture);
-            const baseCredits = @Model.TotalEarnedCredits;
+            const baseCredits = @Model.TotalGradedCredits;
+            const baseQualityPoints = @Model.TotalGradedQualityPoints.ToString(CultureInfo.InvariantCulture);
             const simRowsContainer = document.getElementById('simRowsContainer');
             const simAddRowBtn = document.getElementById('simAddRowBtn');
             const simResetBtn = document.getElementById('simResetBtn');
@@ -834,7 +835,8 @@
 
             let simCounter = 0;
 
-            function resolveStanding(gpa) {
+            function resolveStanding(gpa, totalCredits) {
+                if (totalCredits === 0 && gpa <= 0) return 'New Student';
                 if (gpa >= 3.6) return 'Distinction / First Class Honors';
                 if (gpa >= 3.2) return "Dean's List / High Honors";
                 if (gpa >= 2.5) return 'Good Standing';
@@ -856,14 +858,15 @@
                 });
 
                 const totalCredits = baseCredits + addedCredits;
-                const projectedGpa = totalCredits > 0
-                    ? ((baseGpa * baseCredits) + addedQualityPoints) / totalCredits
+                const rawProjected = totalCredits > 0
+                    ? (baseQualityPoints + addedQualityPoints) / totalCredits
                     : baseGpa;
+                const projectedGpa = Math.round((rawProjected + Number.EPSILON) * 100) / 100;
 
                 const delta = projectedGpa - baseGpa;
                 simProjectedGpaEl.textContent = projectedGpa.toFixed(2);
-                simStandingEl.textContent = resolveStanding(projectedGpa);
-                simTotalCreditsEl.textContent = totalCredits + ' Total Cr';
+                simStandingEl.textContent = resolveStanding(projectedGpa, totalCredits);
+                simTotalCreditsEl.textContent = totalCredits + ' Graded Cr';
 
                 if (addedCredits === 0 || Math.abs(delta) < 0.005) {
                     simDeltaBadgeEl.textContent = 'No change';

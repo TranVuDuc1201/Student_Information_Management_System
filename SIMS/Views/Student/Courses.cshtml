@@ -1,10 +1,12 @@
 @model SIMS.Models.ViewModels.StudentCoursesViewModel
 @{
-    ViewData["Title"] = "Student Portal - My Courses";
+    ViewData["Title"] = "Student Portal - My Assigned Courses";
     ViewData["FluidLayout"] = true;
     ViewData["HideNav"] = true;
-    bool openCatalogInitially = !string.IsNullOrWhiteSpace(Model.SearchQuery);
     int remainingCredits = Math.Max(0, Model.MaxAllowedCredits - Model.TotalEnrolledCredits);
+    int gradedCoursesCount = Model.EnrolledCourses.Count(c =>
+        string.Equals(c.Status, "Submitted", StringComparison.OrdinalIgnoreCase)
+        || (c.LetterGrade != "N/A" && !string.IsNullOrWhiteSpace(c.LetterGrade)));
 }
 
 <div class="d-flex min-vh-100">
@@ -34,8 +36,8 @@
                            name="search"
                            value="@Model.SearchQuery"
                            class="form-control form-control-modern border-start-0 rounded-end-pill py-2"
-                           placeholder="Search catalog courses, instructors..."
-                           aria-label="Search catalog courses or instructors" />
+                           placeholder="Filter assigned courses, lecturers..."
+                           aria-label="Filter assigned courses or lecturers" />
                 </form>
             </div>
 
@@ -84,47 +86,26 @@
 
         <!-- Page Body Container -->
         <div class="p-3 p-lg-4 overflow-auto">
-            <!-- Dismissible Feedback Alerts -->
-            @if (TempData["SuccessMessage"] is string successMsg)
-            {
-                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
-                     role="alert"
-                     style="background: var(--sims-success-subtle); color: var(--sims-success-text); border: 1px solid rgba(16, 185, 129, 0.3);">
-                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
-                    <div class="fw-medium">@successMsg</div>
-                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close alert"></button>
-                </div>
-            }
-            @if (TempData["ErrorMessage"] is string errorMsg)
-            {
-                <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
-                     role="alert"
-                     style="background: var(--sims-danger-subtle); color: var(--sims-danger-text); border: 1px solid rgba(239, 68, 68, 0.3);">
-                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
-                    <div class="fw-medium">@errorMsg</div>
-                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close alert"></button>
-                </div>
-            }
-
-            <!-- Hero Header & Quick KPI Strip -->
+            <!-- Hero Header -->
             <section class="glass-card p-4 p-md-5 mb-4 position-relative overflow-hidden" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200);">
                 <div class="row align-items-center g-4">
-                    <div class="col-12 col-xl-7">
+                    <div class="col-12 col-xl-8">
                         <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border shadow-sm mb-3" style="border-color: var(--color-orange-200) !important;">
                             <i class="bi bi-mortarboard-fill" style="color: var(--sims-primary);" aria-hidden="true"></i>
                             <span class="small fw-semibold text-secondary">@Model.StudentCode &bull; @Model.MajorProgram</span>
+                            <span class="badge badge-soft-primary rounded-pill ms-1">Read-Only</span>
                         </div>
                         <h1 class="fw-extrabold display-6 font-heading mb-2 text-dark">
-                            My <span class="gradient-text">Courses</span> &amp; Enrollment
+                            My <span class="gradient-text">Assigned Courses</span>
                         </h1>
-                        <p class="text-secondary mb-0" style="max-width: 60ch;">
-                            Track your active classes, inspect grade breakdowns and instructor notes, or register for open courses within your term credit allowance.
+                        <p class="text-secondary mb-0" style="max-width: 62ch;">
+                            Review your institution-assigned classes, schedules, assigned lecturers, classroom locations, and current assessment progress.
                         </p>
                     </div>
-                    <div class="col-12 col-xl-5 d-flex flex-wrap justify-content-xl-end gap-2">
-                        <button type="button" id="heroBrowseCatalogBtn" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
-                            <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Browse Course Catalog
-                        </button>
+                    <div class="col-12 col-xl-4 d-flex flex-wrap justify-content-xl-end gap-2">
+                        <a asp-controller="Student" asp-action="Schedule" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Class Schedule
+                        </a>
                         <a asp-controller="Student" asp-action="Index" class="btn btn-light border rounded-pill px-4 py-2 fw-semibold text-secondary" style="border-color: var(--color-orange-200) !important;">
                             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back to Dashboard
                         </a>
@@ -132,16 +113,36 @@
                 </div>
             </section>
 
+            <!-- Compact Academic Administration Governance Banner -->
+            <section class="glass-card p-3 p-md-4 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
+                     style="background: linear-gradient(135deg, rgba(255, 247, 237, 0.92) 0%, rgba(255, 237, 213, 0.72) 100%); border-color: var(--color-orange-300);"
+                     role="note"
+                     aria-label="Course assignment policy notice">
+                <div class="d-flex align-items-start align-items-md-center gap-3">
+                    <div class="stat-icon flex-shrink-0" style="width: 44px; height: 44px; font-size: 1.25rem; background: #ffffff; color: var(--sims-primary-text); border: 1px solid var(--color-orange-200);">
+                        <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                    </div>
+                    <p class="mb-0 small text-secondary fw-medium" style="max-width: 72ch;">
+                        Course assignments are managed by Academic Administration. Need a schedule adjustment or course change? Submit a Course Registration request via Help &amp; Advising.
+                    </p>
+                </div>
+                <a asp-controller="Student"
+                   asp-action="Help"
+                   class="btn btn-primary-gradient btn-sm rounded-pill px-4 py-2 fw-semibold text-nowrap flex-shrink-0">
+                    <i class="bi bi-life-preserver me-1" aria-hidden="true"></i> Help &amp; Advising
+                </a>
+            </section>
+
             <!-- KPI Summary Cards -->
-            <section class="row g-3 g-lg-4 mb-4" aria-label="Enrollment Summary Metrics">
-                <!-- KPI 1: Enrolled Courses -->
+            <section class="row g-3 g-lg-4 mb-4" aria-label="Assigned Courses Summary Metrics">
+                <!-- KPI 1: Assigned Courses -->
                 <div class="col-12 col-md-4">
                     <div class="glass-card p-4 h-100 d-flex align-items-center gap-3">
                         <div class="stat-icon flex-shrink-0" style="background: var(--color-orange-100); color: var(--sims-primary-text);">
                             <i class="bi bi-journal-bookmark-fill" aria-hidden="true"></i>
                         </div>
                         <div class="flex-grow-1">
-                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Enrolled Courses</div>
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Assigned Courses</div>
                             <div class="d-flex align-items-baseline gap-2">
                                 <span class="fs-2 fw-extrabold font-heading text-dark">@Model.TotalEnrolledCount</span>
                                 <span class="small text-muted">active this term</span>
@@ -150,7 +151,7 @@
                     </div>
                 </div>
 
-                <!-- KPI 2: Active Credits Progress -->
+                <!-- KPI 2: Assigned Credits Progress -->
                 <div class="col-12 col-md-4">
                     <div class="glass-card p-4 h-100 d-flex flex-column justify-content-center">
                         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -159,90 +160,89 @@
                                     <i class="bi bi-speedometer2" aria-hidden="true"></i>
                                 </div>
                                 <div>
-                                    <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Active Credits</div>
+                                    <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Current Credit Load</div>
                                     <div class="fw-extrabold font-heading fs-5 text-dark">
                                         @Model.TotalEnrolledCredits <span class="text-muted fw-normal fs-6">/ @Model.MaxAllowedCredits Cr</span>
                                     </div>
                                 </div>
                             </div>
                             <span class="badge @(remainingCredits == 0 ? "badge-soft-warning" : "badge-soft-primary") rounded-pill px-2 py-1 small">
-                                @remainingCredits Cr left
+                                @remainingCredits Cr remaining
                             </span>
                         </div>
-                        <div class="progress rounded-pill" style="height: 8px; background-color: var(--color-orange-100);" role="progressbar" aria-valuenow="@Model.CreditUtilizationPercentage" aria-valuemin="0" aria-valuemax="100" aria-label="Term credit usage">
+                        <div class="progress rounded-pill" style="height: 8px; background-color: var(--color-orange-100);" role="progressbar" aria-valuenow="@Model.CreditUtilizationPercentage" aria-valuemin="0" aria-valuemax="100" aria-label="Term credit load">
                             <div class="progress-bar bg-gradient-primary" style="width: @Model.CreditUtilizationPercentage%;"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- KPI 3: Available Catalog -->
+                <!-- KPI 3: Graded / Finalized -->
                 <div class="col-12 col-md-4">
                     <div class="glass-card p-4 h-100 d-flex align-items-center gap-3">
                         <div class="stat-icon flex-shrink-0" style="background: var(--sims-info-subtle); color: var(--sims-info-text);">
-                            <i class="bi bi-compass-fill" aria-hidden="true"></i>
+                            <i class="bi bi-award-fill" aria-hidden="true"></i>
                         </div>
                         <div class="flex-grow-1">
-                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Available Catalog</div>
+                            <div class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Grade Status</div>
                             <div class="d-flex align-items-baseline gap-2">
-                                <span class="fs-2 fw-extrabold font-heading text-dark">@Model.AvailableCourses.Count</span>
-                                <span class="small text-muted">open to enroll</span>
+                                <span class="fs-2 fw-extrabold font-heading text-dark">@gradedCoursesCount</span>
+                                <span class="small text-muted">of @Model.EnrolledCourses.Count displayed graded</span>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Interactive Tab Switcher -->
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-                <div class="segmented-control d-inline-flex" role="tablist" aria-label="Course Sections">
-                    <button type="button"
-                            id="tabEnrolledBtn"
-                            role="tab"
-                            aria-controls="enrolledPanel"
-                            aria-selected="@(!openCatalogInitially ? "true" : "false")"
-                            class="btn border-0 rounded-3 px-4 py-2 fw-semibold d-flex align-items-center gap-2 course-tab-btn @(!openCatalogInitially ? "active-tab" : "")">
-                        <i class="bi bi-bookmark-check-fill" aria-hidden="true"></i>
-                        <span>Enrolled Courses</span>
-                        <span class="badge rounded-pill badge-soft-primary">@Model.TotalEnrolledCount</span>
-                    </button>
-                    <button type="button"
-                            id="tabCatalogBtn"
-                            role="tab"
-                            aria-controls="catalogPanel"
-                            aria-selected="@(openCatalogInitially ? "true" : "false")"
-                            class="btn border-0 rounded-3 px-4 py-2 fw-semibold d-flex align-items-center gap-2 course-tab-btn @(openCatalogInitially ? "active-tab" : "")">
-                        <i class="bi bi-grid-fill" aria-hidden="true"></i>
-                        <span>Course Catalog</span>
-                        <span class="badge rounded-pill badge-soft-info" id="catalogTabCount">@Model.AvailableCourses.Count</span>
-                    </button>
+            <!-- Section Heading & Search Filter Indicator -->
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
+                <div>
+                    <h4 class="fw-bold font-heading text-dark mb-0">Institution-Assigned Course Roster</h4>
+                    <small class="text-muted">Official courses assigned by Academic Administration for the current term</small>
                 </div>
-
-                <div class="small text-muted d-flex align-items-center gap-2">
-                    <i class="bi bi-shield-check" style="color: var(--sims-primary);" aria-hidden="true"></i>
-                    <span>Graded courses are locked and cannot be dropped.</span>
-                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                {
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge badge-soft-primary rounded-pill px-3 py-2">
+                            Filtered by: "@Model.SearchQuery"
+                        </span>
+                        <a asp-controller="Student" asp-action="Courses" class="btn btn-light border btn-sm rounded-pill px-3 fw-semibold text-secondary">
+                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Clear
+                        </a>
+                    </div>
+                }
             </div>
 
-            <!-- PANEL 1: ENROLLED COURSES -->
-            <section id="enrolledPanel"
-                     role="tabpanel"
-                     aria-labelledby="tabEnrolledBtn"
-                     class="@(openCatalogInitially ? "d-none" : "")">
+            <!-- ASSIGNED COURSES LIST (READ-ONLY) -->
+            <section aria-label="Assigned Courses">
                 @if (!Model.EnrolledCourses.Any())
                 {
-                    <!-- Polished Empty State -->
                     <div class="glass-card p-5 text-center my-2">
                         <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
                              style="width: 72px; height: 72px; background: var(--color-orange-100); color: var(--sims-primary-text);">
-                            <i class="bi bi-journal-plus fs-2" aria-hidden="true"></i>
+                            <i class="bi @(string.IsNullOrWhiteSpace(Model.SearchQuery) ? "bi-journal-bookmark" : "bi-search") fs-2" aria-hidden="true"></i>
                         </div>
-                        <h4 class="fw-bold font-heading text-dark mb-2">You haven't enrolled in any courses yet</h4>
-                        <p class="text-muted mx-auto mb-4" style="max-width: 48ch;">
-                            Explore the Course Catalog to browse open classes, check schedules and seat availability, and build your semester plan.
+                        <h4 class="fw-bold font-heading text-dark mb-2">
+                            @(string.IsNullOrWhiteSpace(Model.SearchQuery)
+                                ? "No courses have been assigned yet"
+                                : $"No assigned courses matched \"{Model.SearchQuery}\"")
+                        </h4>
+                        <p class="text-muted mx-auto mb-4" style="max-width: 52ch;">
+                            @(string.IsNullOrWhiteSpace(Model.SearchQuery)
+                                ? "Academic Administration has not assigned courses to your account for this term yet. If you believe this is an error, please submit a request via Help & Advising."
+                                : "Try a different course code, course title, classroom, or lecturer name.")
                         </p>
-                        <button type="button" id="emptyStateBrowseBtn" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
-                            <i class="bi bi-compass me-1" aria-hidden="true"></i> Explore Course Catalog
-                        </button>
+                        @if (string.IsNullOrWhiteSpace(Model.SearchQuery))
+                        {
+                            <a asp-controller="Student" asp-action="Help" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                                <i class="bi bi-life-preserver me-1" aria-hidden="true"></i> Contact Help &amp; Advising
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-controller="Student" asp-action="Courses" class="btn btn-outline-primary rounded-pill px-4 py-2 fw-semibold">
+                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Show All Assigned Courses
+                            </a>
+                        }
                     </div>
                 }
                 else
@@ -270,7 +270,7 @@
                                         </span>
                                     </div>
 
-                                    <!-- Course Title & Instructor -->
+                                    <!-- Course Title & Lecturer -->
                                     <h5 class="fw-bold font-heading text-dark mb-1">@course.CourseName</h5>
                                     <div class="text-muted small mb-3">
                                         <div class="d-flex align-items-center gap-1 mb-1">
@@ -280,7 +280,7 @@
                                         <div class="text-truncate" title="@course.Department">@course.Department</div>
                                     </div>
 
-                                    <!-- Schedule & Room Meta Box -->
+                                    <!-- Schedule & Classroom Meta Box -->
                                     <div class="p-3 rounded-3 mb-3 small" style="background-color: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
                                         <div class="d-flex align-items-center gap-2 mb-1 text-secondary">
                                             <i class="bi bi-calendar-event" style="color: var(--sims-primary);" aria-hidden="true"></i>
@@ -292,10 +292,10 @@
                                         </div>
                                     </div>
 
-                                    <!-- Grade & Progress -->
+                                    <!-- Grade Status & Read-Only Details Action -->
                                     <div class="mt-auto">
                                         <div class="d-flex justify-content-between align-items-center small mb-1">
-                                            <span class="text-muted">Course Progress</span>
+                                            <span class="text-muted">Assessment Progress</span>
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="fw-bold text-dark">@course.ProgressPercentage%</span>
                                                 <span class="badge @(course.LetterGrade != "N/A" ? "badge-soft-success" : "badge-soft-primary") rounded-pill">
@@ -307,7 +307,6 @@
                                             <div class="progress-bar bg-gradient-primary" style="width: @course.ProgressPercentage%;"></div>
                                         </div>
 
-                                        <!-- Action Buttons -->
                                         <div class="d-flex gap-2 pt-2 border-top" style="border-color: var(--color-orange-200) !important;">
                                             <button type="button"
                                                     class="btn btn-outline-primary btn-sm rounded-pill flex-grow-1 fw-semibold view-details-btn"
@@ -332,205 +331,13 @@
                                                     data-total="@(course.TotalScore?.ToString("0.0") ?? "Pending")"
                                                     data-grade="@course.LetterGrade"
                                                     data-note="@(string.IsNullOrWhiteSpace(course.Note) ? "No instructor notes recorded yet." : course.Note)">
-                                                <i class="bi bi-eye me-1" aria-hidden="true"></i> View Details
+                                                <i class="bi bi-eye me-1" aria-hidden="true"></i> View Details &amp; Grades
                                             </button>
-
-                                            @if (course.CanDrop)
-                                            {
-                                                <button type="button"
-                                                        class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold drop-course-btn"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#dropCourseModal"
-                                                        data-enrollment-id="@course.EnrollmentId"
-                                                        data-course-code="@course.CourseCode"
-                                                        data-course-name="@course.CourseName"
-                                                        data-course-credits="@course.Credits">
-                                                    <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Drop
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="Finalized or graded courses cannot be dropped.">
-                                                    <button type="button" class="btn btn-light border btn-sm rounded-pill px-3 text-muted" disabled style="pointer-events: none;">
-                                                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i> Locked
-                                                    </button>
-                                                </span>
-                                            }
                                         </div>
                                     </div>
                                 </article>
                             </div>
                         }
-                    </div>
-                }
-            </section>
-
-            <!-- PANEL 2: COURSE CATALOG -->
-            <section id="catalogPanel"
-                     role="tabpanel"
-                     aria-labelledby="tabCatalogBtn"
-                     class="@(openCatalogInitially ? "" : "d-none")">
-                <!-- Search & Filter Bar -->
-                <div class="glass-card p-3 p-md-4 mb-4">
-                    <form asp-controller="Student" asp-action="Courses" method="get" id="catalogSearchForm" class="row g-3 align-items-end">
-                        <div class="col-12 col-lg-6">
-                            <label for="catalogSearchInput" class="form-label small fw-bold text-uppercase text-muted mb-1">Search Catalog</label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-white border-end-0" style="border-color: var(--color-orange-200); border-radius: var(--radius-md) 0 0 var(--radius-md);">
-                                    <i class="bi bi-search text-muted" aria-hidden="true"></i>
-                                </span>
-                                <input type="search"
-                                       id="catalogSearchInput"
-                                       name="search"
-                                       value="@Model.SearchQuery"
-                                       class="form-control form-control-modern border-start-0"
-                                       placeholder="Filter by course code, title, or instructor..." />
-                            </div>
-                        </div>
-
-                        <div class="col-12 col-sm-7 col-lg-4">
-                            <label for="creditFilterSelect" class="form-label small fw-bold text-uppercase text-muted mb-1">Filter by Credits</label>
-                            <select id="creditFilterSelect" class="form-select form-control-modern">
-                                <option value="all" selected>All Credits</option>
-                                <option value="2">2 Credits</option>
-                                <option value="3">3 Credits</option>
-                                <option value="4">4+ Credits</option>
-                            </select>
-                        </div>
-
-                        <div class="col-12 col-sm-5 col-lg-2 d-flex gap-2">
-                            <button type="submit" class="btn btn-primary-gradient rounded-pill flex-grow-1 py-2 fw-semibold">
-                                Search
-                            </button>
-                            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
-                            {
-                                <a asp-controller="Student" asp-action="Courses" asp-fragment="catalog" class="btn btn-light border rounded-pill px-3 py-2" title="Clear search" aria-label="Clear search">
-                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                                </a>
-                            }
-                        </div>
-                    </form>
-                </div>
-
-                @if (!Model.AvailableCourses.Any())
-                {
-                    <div class="glass-card p-5 text-center">
-                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
-                             style="width: 68px; height: 68px; background: var(--color-orange-100); color: var(--sims-primary-text);">
-                            <i class="bi bi-search fs-2" aria-hidden="true"></i>
-                        </div>
-                        <h5 class="fw-bold font-heading text-dark mb-2">
-                            @(string.IsNullOrWhiteSpace(Model.SearchQuery)
-                                ? "No additional courses available right now"
-                                : $"No catalog courses matched \"{Model.SearchQuery}\"")
-                        </h5>
-                        <p class="text-muted mx-auto mb-4" style="max-width: 46ch;">
-                            @(string.IsNullOrWhiteSpace(Model.SearchQuery)
-                                ? "You are already enrolled in all currently published courses for this term."
-                                : "Try searching with a different course code, title keyword, or instructor name.")
-                        </p>
-                        @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
-                        {
-                            <a asp-controller="Student" asp-action="Courses" asp-fragment="catalog" class="btn btn-outline-primary rounded-pill px-4 py-2 fw-semibold">
-                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset Catalog Filter
-                            </a>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="row g-4" id="catalogGrid">
-                        @foreach (var course in Model.AvailableCourses)
-                        {
-                            bool exceedsCredits = Model.TotalEnrolledCredits + course.Credits > Model.MaxAllowedCredits;
-                            bool canEnroll = !course.IsFull && !exceedsCredits;
-                            string seatBadgeClass = course.IsFull
-                                ? "badge-soft-danger"
-                                : (course.OccupancyPercentage >= 80 ? "badge-soft-warning" : "badge-soft-success");
-                            string seatLabel = course.IsFull ? "Full" : $"{course.RemainingSeats} seats left";
-                            string searchIndex = $"{course.CourseCode} {course.CourseName} {course.InstructorName} {course.Department}".ToLowerInvariant();
-
-                            <div class="col-12 col-md-6 col-xl-4 catalog-course-col"
-                                 data-search="@searchIndex"
-                                 data-credits="@course.Credits">
-                                <article class="glass-card glass-card-interactive p-4 h-100 d-flex flex-column">
-                                    <!-- Top Row -->
-                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                                        <span class="badge badge-soft-primary fw-bold px-3 py-1 rounded-pill">@course.CourseCode</span>
-                                        <span class="badge bg-white border text-dark rounded-pill px-3 py-1 small fw-semibold" style="border-color: var(--color-orange-200) !important;">
-                                            <i class="bi bi-award me-1" style="color: var(--sims-primary);" aria-hidden="true"></i>@course.Credits Credits
-                                        </span>
-                                    </div>
-
-                                    <!-- Title & Instructor -->
-                                    <h5 class="fw-bold font-heading text-dark mb-1">@course.CourseName</h5>
-                                    <div class="text-muted small mb-3">
-                                        <div class="d-flex align-items-center gap-1 mb-1">
-                                            <i class="bi bi-person-badge" style="color: var(--sims-primary);" aria-hidden="true"></i>
-                                            <span class="fw-medium text-dark">@course.InstructorName</span>
-                                        </div>
-                                        <div class="text-truncate" title="@course.Department">@course.Department</div>
-                                    </div>
-
-                                    <!-- Schedule & Room -->
-                                    <div class="p-3 rounded-3 mb-3 small" style="background-color: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
-                                        <div class="d-flex align-items-center gap-2 mb-1 text-secondary">
-                                            <i class="bi bi-clock" style="color: var(--sims-primary);" aria-hidden="true"></i>
-                                            <span>@course.ScheduleTime</span>
-                                        </div>
-                                        <div class="d-flex align-items-center gap-2 text-secondary">
-                                            <i class="bi bi-geo-alt" style="color: var(--sims-primary);" aria-hidden="true"></i>
-                                            <span>@course.Room</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Seat Availability & Enroll Action -->
-                                    <div class="mt-auto">
-                                        <div class="d-flex justify-content-between align-items-center small mb-1">
-                                            <span class="text-muted">Seat Availability</span>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <span class="fw-semibold text-dark">@course.CurrentEnrollmentCount / @course.MaxCapacity</span>
-                                                <span class="badge @seatBadgeClass rounded-pill">@seatLabel</span>
-                                            </div>
-                                        </div>
-                                        <div class="progress rounded-pill mb-3" style="height: 7px; background-color: var(--color-orange-100);" role="progressbar" aria-valuenow="@course.OccupancyPercentage" aria-valuemin="0" aria-valuemax="100" aria-label="@course.CourseCode seat occupancy">
-                                            <div class="progress-bar @(course.IsFull ? "bg-danger" : "bg-gradient-primary")" style="width: @course.OccupancyPercentage%;"></div>
-                                        </div>
-
-                                        @if (canEnroll)
-                                        {
-                                            <form asp-controller="Student" asp-action="EnrollCourse" method="post" class="d-grid">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="courseId" value="@course.CourseId" />
-                                                <button type="submit" class="btn btn-primary-gradient rounded-pill py-2 fw-semibold">
-                                                    <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> Enroll Now
-                                                </button>
-                                            </form>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="btn btn-light border rounded-pill w-100 py-2 fw-semibold text-muted" disabled>
-                                                <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>
-                                                @(course.IsFull ? "Class Full" : $"Exceeds {Model.MaxAllowedCredits} Cr Limit")
-                                            </button>
-                                        }
-                                    </div>
-                                </article>
-                            </div>
-                        }
-                    </div>
-
-                    <!-- Client-side Filter No Matches State -->
-                    <div id="catalogNoMatches" class="glass-card p-5 text-center d-none mt-2">
-                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
-                             style="width: 64px; height: 64px; background: var(--color-orange-100); color: var(--sims-primary-text);">
-                            <i class="bi bi-funnel fs-3" aria-hidden="true"></i>
-                        </div>
-                        <h5 class="fw-bold font-heading text-dark mb-1">No matching courses</h5>
-                        <p class="text-muted small mb-3">Try clearing your search keyword or switching the credit filter.</p>
-                        <button type="button" id="clearClientFilterBtn" class="btn btn-outline-primary btn-sm rounded-pill px-4 fw-semibold">
-                            Clear Filters
-                        </button>
                     </div>
                 }
             </section>
@@ -538,7 +345,7 @@
     </div>
 </div>
 
-<!-- MODAL 1: COURSE DETAILS & SCORE BREAKDOWN -->
+<!-- READ-ONLY MODAL: COURSE DETAILS & SCORE BREAKDOWN -->
 <div class="modal fade" id="courseDetailsModal" tabindex="-1" aria-labelledby="courseDetailsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" style="background: var(--sims-surface);">
@@ -559,14 +366,14 @@
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-md-6">
                         <div class="p-3 rounded-3 h-100" style="background: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
-                            <div class="small text-muted text-uppercase fw-bold mb-1">Instructor &amp; Department</div>
+                            <div class="small text-muted text-uppercase fw-bold mb-1">Lecturer &amp; Department</div>
                             <div id="detailInstructor" class="fw-bold text-dark"></div>
                             <div id="detailDepartment" class="small text-secondary"></div>
                         </div>
                     </div>
                     <div class="col-12 col-md-6">
                         <div class="p-3 rounded-3 h-100" style="background: var(--color-orange-50); border: 1px solid var(--color-orange-200);">
-                            <div class="small text-muted text-uppercase fw-bold mb-1">Schedule &amp; Location</div>
+                            <div class="small text-muted text-uppercase fw-bold mb-1">Schedule &amp; Classroom</div>
                             <div class="d-flex align-items-center gap-2 fw-semibold text-dark">
                                 <i class="bi bi-calendar3" style="color: var(--sims-primary);" aria-hidden="true"></i>
                                 <span id="detailSchedule"></span>
@@ -643,224 +450,45 @@
     </div>
 </div>
 
-<!-- MODAL 2: DROP COURSE CONFIRMATION -->
-<div class="modal fade" id="dropCourseModal" tabindex="-1" aria-labelledby="dropCourseModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" style="background: var(--sims-surface);">
-            <div class="modal-header border-bottom p-4" style="background: var(--sims-danger-subtle); border-color: rgba(239, 68, 68, 0.2) !important;">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-exclamation-octagon-fill fs-4" style="color: var(--sims-danger-text);" aria-hidden="true"></i>
-                    <h5 class="modal-title fw-bold font-heading mb-0" id="dropCourseModalLabel" style="color: var(--sims-danger-text);">Confirm Drop Course</h5>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close modal"></button>
-            </div>
-
-            <form asp-controller="Student" asp-action="DropCourse" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="enrollmentId" id="dropEnrollmentId" value="" />
-
-                <div class="modal-body p-4">
-                    <p class="text-secondary mb-3">
-                        Are you sure you want to drop the following course from your active semester schedule?
-                    </p>
-                    <div class="p-3 rounded-3 border mb-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <span id="dropCourseCode" class="badge badge-soft-primary rounded-pill fw-bold"></span>
-                            <span id="dropCourseCredits" class="small text-muted fw-semibold"></span>
-                        </div>
-                        <div id="dropCourseName" class="fw-bold text-dark"></div>
-                    </div>
-                    <p class="small text-muted mb-0">
-                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                        Your seat will be released immediately, and you can re-enroll later if space remains available.
-                    </p>
-                </div>
-
-                <div class="modal-footer border-top px-4 py-3 d-flex justify-content-end gap-2" style="border-color: var(--color-orange-200) !important;">
-                    <button type="button" class="btn btn-light border rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-semibold">
-                        <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Drop Course
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<style>
-    .course-tab-btn {
-        color: var(--sims-text-muted);
-        background: transparent;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .course-tab-btn:hover {
-        color: var(--sims-primary-text);
-    }
-
-    .course-tab-btn.active-tab {
-        background: #ffffff;
-        color: var(--sims-primary-text);
-        box-shadow: 0 2px 10px rgba(249, 115, 22, 0.15), 0 1px 3px rgba(0, 0, 0, 0.05);
-    }
-</style>
-
 @section Scripts {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const tabEnrolledBtn = document.getElementById('tabEnrolledBtn');
-            const tabCatalogBtn = document.getElementById('tabCatalogBtn');
-            const enrolledPanel = document.getElementById('enrolledPanel');
-            const catalogPanel = document.getElementById('catalogPanel');
-            const heroBrowseCatalogBtn = document.getElementById('heroBrowseCatalogBtn');
-            const emptyStateBrowseBtn = document.getElementById('emptyStateBrowseBtn');
-            const catalogSearchInput = document.getElementById('catalogSearchInput');
-            const creditFilterSelect = document.getElementById('creditFilterSelect');
-            const clearClientFilterBtn = document.getElementById('clearClientFilterBtn');
-            const catalogTabCount = document.getElementById('catalogTabCount');
-            const catalogNoMatches = document.getElementById('catalogNoMatches');
-
-            function switchTab(target, focusSearch = false) {
-                const isCatalog = target === 'catalog';
-
-                tabEnrolledBtn.classList.toggle('active-tab', !isCatalog);
-                tabEnrolledBtn.setAttribute('aria-selected', String(!isCatalog));
-                enrolledPanel.classList.toggle('d-none', isCatalog);
-
-                tabCatalogBtn.classList.toggle('active-tab', isCatalog);
-                tabCatalogBtn.setAttribute('aria-selected', String(isCatalog));
-                catalogPanel.classList.toggle('d-none', !isCatalog);
-
-                if (isCatalog) {
-                    if (window.location.hash !== '#catalog') {
-                        history.replaceState(null, '', '#catalog');
-                    }
-                    if (focusSearch && catalogSearchInput) {
-                        catalogSearchInput.focus();
-                    }
-                } else if (window.location.hash === '#catalog') {
-                    history.replaceState(null, '', window.location.pathname + window.location.search);
-                }
-            }
-
-            if (tabEnrolledBtn && tabCatalogBtn) {
-                tabEnrolledBtn.addEventListener('click', () => switchTab('enrolled'));
-                tabCatalogBtn.addEventListener('click', () => switchTab('catalog'));
-            }
-
-            if (heroBrowseCatalogBtn) {
-                heroBrowseCatalogBtn.addEventListener('click', () => switchTab('catalog', true));
-            }
-
-            if (emptyStateBrowseBtn) {
-                emptyStateBrowseBtn.addEventListener('click', () => switchTab('catalog', true));
-            }
-
-            // Auto-activate catalog if URL hash is #catalog
-            if (window.location.hash === '#catalog') {
-                switchTab('catalog');
-            }
-
-            // Live client-side filtering for Course Catalog
-            const catalogCols = Array.from(document.querySelectorAll('.catalog-course-col'));
-            function applyCatalogFilter() {
-                if (catalogCols.length === 0) return;
-
-                const query = (catalogSearchInput?.value || '').trim().toLowerCase();
-                const creditRule = creditFilterSelect?.value || 'all';
-                let visibleCount = 0;
-
-                catalogCols.forEach(col => {
-                    const searchText = col.dataset.search || '';
-                    const credits = parseInt(col.dataset.credits || '0', 10);
-
-                    const matchesQuery = !query || searchText.includes(query);
-                    let matchesCredits = true;
-                    if (creditRule === '2') matchesCredits = credits === 2;
-                    else if (creditRule === '3') matchesCredits = credits === 3;
-                    else if (creditRule === '4') matchesCredits = credits >= 4;
-
-                    const isVisible = matchesQuery && matchesCredits;
-                    col.classList.toggle('d-none', !isVisible);
-                    if (isVisible) visibleCount++;
-                });
-
-                if (catalogTabCount) {
-                    catalogTabCount.textContent = String(visibleCount);
-                }
-
-                if (catalogNoMatches) {
-                    catalogNoMatches.classList.toggle('d-none', visibleCount > 0);
-                }
-            }
-
-            if (catalogSearchInput) {
-                catalogSearchInput.addEventListener('input', applyCatalogFilter);
-            }
-            if (creditFilterSelect) {
-                creditFilterSelect.addEventListener('change', applyCatalogFilter);
-            }
-            if (clearClientFilterBtn) {
-                clearClientFilterBtn.addEventListener('click', () => {
-                    if (catalogSearchInput) catalogSearchInput.value = '';
-                    if (creditFilterSelect) creditFilterSelect.value = 'all';
-                    applyCatalogFilter();
-                });
-            }
-
-            // Populate Course Details Modal
-            function setScoreBar(elementId, rawValue, maxScore) {
-                const bar = document.getElementById(elementId);
+            const setScoreBar = (barId, rawVal, maxVal) => {
+                const bar = document.getElementById(barId);
                 if (!bar) return;
-                const parsed = parseFloat(rawValue);
-                if (isNaN(parsed) || maxScore <= 0) {
-                    bar.style.width = '0%';
-                    return;
-                }
-                const pct = Math.min(100, Math.max(0, Math.round((parsed / maxScore) * 100)));
-                bar.style.width = pct + '%';
-            }
+                const parsed = parseFloat(rawVal);
+                const pct = !isNaN(parsed) && maxVal > 0 ? Math.min(100, Math.max(0, (parsed / maxVal) * 100)) : 0;
+                bar.style.width = pct.toFixed(1) + '%';
+            };
 
-            document.querySelectorAll('.view-details-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
+            const detailModal = document.getElementById('courseDetailsModal');
+            if (detailModal) {
+                detailModal.addEventListener('show.bs.modal', function (event) {
+                    const btn = event.relatedTarget;
+                    if (!btn) return;
+
                     document.getElementById('detailCourseCode').textContent = btn.dataset.code || '';
                     document.getElementById('detailCourseCredits').textContent = (btn.dataset.credits || '0') + ' Credits';
-                    document.getElementById('detailCourseStatus').textContent = btn.dataset.status || '';
+                    document.getElementById('detailCourseStatus').textContent = btn.dataset.status || 'In Progress';
                     document.getElementById('courseDetailsModalLabel').textContent = btn.dataset.name || 'Course Details';
                     document.getElementById('detailInstructor').textContent = btn.dataset.instructor || '';
                     document.getElementById('detailDepartment').textContent = btn.dataset.department || '';
-                    document.getElementById('detailSchedule').textContent = btn.dataset.schedule || '';
-                    document.getElementById('detailRoom').textContent = btn.dataset.room || '';
-
+                    document.getElementById('detailSchedule').textContent = btn.dataset.schedule || 'TBA';
+                    document.getElementById('detailRoom').textContent = btn.dataset.room || 'TBA';
                     document.getElementById('detailAttendance').textContent = btn.dataset.attendance || 'Pending';
                     document.getElementById('detailMidterm').textContent = btn.dataset.midterm || 'Pending';
                     document.getElementById('detailAssignment').textContent = btn.dataset.assignment || 'Pending';
                     document.getElementById('detailFinal').textContent = btn.dataset.final || 'Pending';
                     document.getElementById('detailTotal').textContent = btn.dataset.total || 'Pending';
                     document.getElementById('detailLetterGrade').textContent = 'Grade: ' + (btn.dataset.grade || 'N/A');
-                    document.getElementById('detailNote').textContent = btn.dataset.note || '';
+                    document.getElementById('detailNote').textContent = btn.dataset.note || 'No instructor notes recorded yet.';
 
                     setScoreBar('barAttendance', btn.dataset.attendanceVal, 10);
                     setScoreBar('barMidterm', btn.dataset.midtermVal, 30);
                     setScoreBar('barAssignment', btn.dataset.assignmentVal, 20);
                     setScoreBar('barFinal', btn.dataset.finalVal, 40);
                 });
-            });
-
-            // Populate Drop Course Confirmation Modal
-            document.querySelectorAll('.drop-course-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.getElementById('dropEnrollmentId').value = btn.dataset.enrollmentId || '';
-                    document.getElementById('dropCourseCode').textContent = btn.dataset.courseCode || '';
-                    document.getElementById('dropCourseCredits').textContent = (btn.dataset.courseCredits || '0') + ' Credits';
-                    document.getElementById('dropCourseName').textContent = btn.dataset.courseName || '';
-                });
-            });
-
-            // Initialize Bootstrap tooltips
-            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-                new bootstrap.Tooltip(el);
-            });
+            }
         });
     </script>
 }

@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using SIMS.Services.Implementations;
 using Xunit;
 
@@ -9,112 +8,117 @@ namespace SIMS.Tests
     public class SqlStudentServiceTests
     {
         [Fact]
-        public async Task EnrollCourseAsync_ExceedsTwentyFourCreditCap_RejectsCleanlyWithoutPersisting()
+        public async Task GetStudentCoursesAsync_ReturnsOnlyAdminAssignedCoursesInReadOnlyMode()
         {
             using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70001", email: "cap.student@fpt.edu.vn");
-            context.Students.Add(student);
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Michael Vance", "vance.ro@fpt.edu.vn", department: "Software Engineering");
+            var student = TestDbContextFactory.CreateStudent("BH70001", "ReadOnly Student", email: "ro.student@fpt.edu.vn");
 
-            // Seed 6 courses x 4 credits = 24 credits (at cap)
-            for (int i = 1; i <= 6; i++)
-            {
-                var c = TestDbContextFactory.CreateCourse($"CAP10{i}", $"Course {i}", credits: 4);
-                context.Courses.Add(c);
-                context.Enrollments.Add(TestDbContextFactory.CreateEnrollment(student.Id, c.CourseId));
-            }
+            var assignedCourse1 = TestDbContextFactory.CreateCourse(
+                "APDP301",
+                "Applied Programming & Design Principles",
+                credits: 4,
+                facultyId: faculty.FacultyId,
+                scheduleTime: "Mon, Wed (09:00 - 11:30)",
+                room: "Lab 402");
 
-            var extraCourse = TestDbContextFactory.CreateCourse("CAP201", "Overflow Course", credits: 3);
-            context.Courses.Add(extraCourse);
-            await context.SaveChangesAsync();
+            var assignedCourse2 = TestDbContextFactory.CreateCourse(
+                "CS402",
+                "Cloud Architecture",
+                credits: 3,
+                facultyId: faculty.FacultyId,
+                scheduleTime: "Tue, Thu (13:30 - 15:30)",
+                room: "Auditorium 2B");
 
-            var service = new SqlStudentService(context);
+            var unassignedCatalogCourse = TestDbContextFactory.CreateCourse(
+                "AI501",
+                "Unassigned Elective",
+                credits: 3,
+                facultyId: faculty.FacultyId,
+                scheduleTime: "Fri (09:00 - 11:30)",
+                room: "Room 305");
 
-            var result = await service.EnrollCourseAsync(student.Email, extraCourse.CourseId);
-
-            Assert.False(result.Success);
-            Assert.Contains("24-credit", result.Message, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(6, await context.Enrollments.CountAsync(e => e.StudentId == student.Id));
-        }
-
-        [Fact]
-        public async Task EnrollCourseAsync_AlreadyEnrolledCourse_RejectsDuplicateCleanly()
-        {
-            using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70002", email: "dup.student@fpt.edu.vn");
-            var course = TestDbContextFactory.CreateCourse("DUP101", "Duplicate Guard Course", credits: 3);
-            var existing = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId);
-
-            context.Students.Add(student);
-            context.Courses.Add(course);
-            context.Enrollments.Add(existing);
-            await context.SaveChangesAsync();
-
-            var service = new SqlStudentService(context);
-
-            var result = await service.EnrollCourseAsync(student.Email, course.CourseId);
-
-            Assert.False(result.Success);
-            Assert.Contains("already enrolled", result.Message, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(1, await context.Enrollments.CountAsync(e => e.StudentId == student.Id));
-        }
-
-        [Fact]
-        public async Task EnrollAndDropCourseAsync_ValidEnrollSucceedsAndGradedCourseDropIsBlocked()
-        {
-            using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70003", email: "flow.student@fpt.edu.vn");
-            var openCourse = TestDbContextFactory.CreateCourse("NEW101", "New Elective", credits: 3);
-            var gradedCourse = TestDbContextFactory.CreateCourse("GRD101", "Graded Core", credits: 4);
-            var gradedEnrollment = TestDbContextFactory.CreateEnrollment(
+            var enrollment1 = TestDbContextFactory.CreateEnrollment(
                 student.Id,
-                gradedCourse.CourseId,
+                assignedCourse1.CourseId,
                 status: "Submitted",
-                totalScore: 88.0,
+                totalScore: 92.5,
                 letterGrade: "A");
 
+            var enrollment2 = TestDbContextFactory.CreateEnrollment(
+                student.Id,
+                assignedCourse2.CourseId,
+                status: "In Progress");
+
+            context.Faculties.Add(faculty);
             context.Students.Add(student);
-            context.Courses.AddRange(openCourse, gradedCourse);
-            context.Enrollments.Add(gradedEnrollment);
+            context.Courses.AddRange(assignedCourse1, assignedCourse2, unassignedCatalogCourse);
+            context.Enrollments.AddRange(enrollment1, enrollment2);
             await context.SaveChangesAsync();
 
             var service = new SqlStudentService(context);
+            var vm = await service.GetStudentCoursesAsync(student.Email);
 
-            // 1. Valid enrollment succeeds
-            var enrollResult = await service.EnrollCourseAsync(student.Email, openCourse.CourseId);
-            Assert.True(enrollResult.Success);
-            Assert.True(await context.Enrollments.AnyAsync(e => e.StudentId == student.Id && e.CourseId == openCourse.CourseId));
-            Assert.True(await context.Notifications.AnyAsync(n => n.StudentId == student.Id && n.Category == "Enrollment"));
+            Assert.Equal(2, vm.TotalEnrolledCount);
+            // Active term credits exclude completed (Submitted) courses: only CS402 (3 cr) is active
+            Assert.Equal(3, vm.TotalEnrolledCredits);
+            Assert.Equal(2, vm.EnrolledCourses.Count);
+            Assert.DoesNotContain(vm.EnrolledCourses, c => c.CourseCode == "AI501");
 
-            // 2. Attempting to drop a graded course is blocked cleanly
-            var dropResult = await service.DropCourseAsync(student.Email, gradedEnrollment.EnrollmentId);
-            Assert.False(dropResult.Success);
-            Assert.Contains("finalized", dropResult.Message, StringComparison.OrdinalIgnoreCase);
-            Assert.True(await context.Enrollments.AnyAsync(e => e.EnrollmentId == gradedEnrollment.EnrollmentId));
+            var apdp = Assert.Single(vm.EnrolledCourses, c => c.CourseCode == "APDP301");
+            Assert.Equal("Dr. Michael Vance", apdp.InstructorName);
+            Assert.Equal("Lab 402", apdp.Room);
+            Assert.Equal("Mon, Wed (09:00 - 11:30)", apdp.ScheduleTime);
+            Assert.Equal("Submitted", apdp.Status);
+            Assert.Equal("A", apdp.LetterGrade);
+            Assert.Equal(92.5, apdp.TotalScore);
+
+            var cloud = Assert.Single(vm.EnrolledCourses, c => c.CourseCode == "CS402");
+            Assert.Equal("In Progress", cloud.Status);
+            Assert.Equal("N/A", cloud.LetterGrade);
         }
 
         [Fact]
-        public async Task EnrollAndDropCourseAsync_NonActiveStudent_IsBlocked()
+        public async Task GetStudentCoursesAsync_SearchFiltersAssignedCoursesWhilePreservingTotals()
         {
             using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70004", email: "susp.student@fpt.edu.vn", status: "Suspended");
-            var course1 = TestDbContextFactory.CreateCourse("SUS101", "Suspended Test 1", credits: 3);
-            var course2 = TestDbContextFactory.CreateCourse("SUS102", "Suspended Test 2", credits: 3);
-            var existingEnrollment = TestDbContextFactory.CreateEnrollment(student.Id, course1.CourseId);
+            var student = TestDbContextFactory.CreateStudent("BH70002", "Search Student", email: "search.student@fpt.edu.vn");
+            var course1 = TestDbContextFactory.CreateCourse("APDP301", "Applied Programming", credits: 4);
+            var course2 = TestDbContextFactory.CreateCourse("CS402", "Cloud Architecture", credits: 3);
 
             context.Students.Add(student);
             context.Courses.AddRange(course1, course2);
-            context.Enrollments.Add(existingEnrollment);
+            context.Enrollments.AddRange(
+                TestDbContextFactory.CreateEnrollment(student.Id, course1.CourseId),
+                TestDbContextFactory.CreateEnrollment(student.Id, course2.CourseId));
             await context.SaveChangesAsync();
 
             var service = new SqlStudentService(context);
+            var vm = await service.GetStudentCoursesAsync(student.Email, searchQuery: "Cloud");
 
-            var enrollResult = await service.EnrollCourseAsync(student.Email, course2.CourseId);
-            Assert.False(enrollResult.Success);
-            Assert.Contains("active", enrollResult.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(2, vm.TotalEnrolledCount);
+            Assert.Equal(7, vm.TotalEnrolledCredits);
+            var single = Assert.Single(vm.EnrolledCourses);
+            Assert.Equal("CS402", single.CourseCode);
+        }
 
-            var dropResult = await service.DropCourseAsync(student.Email, existingEnrollment.EnrollmentId);
-            Assert.False(dropResult.Success);
-            Assert.Contains("active", dropResult.Message, StringComparison.OrdinalIgnoreCase);
+        [Fact]
+        public async Task GetStudentCoursesAsync_NoAssignedCourses_ReturnsEmptyReadOnlyList()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH70003", "Freshman Student", email: "fresh.student@fpt.edu.vn");
+            var catalogCourse = TestDbContextFactory.CreateCourse("CS101", "Intro to CS", credits: 3);
+
+            context.Students.Add(student);
+            context.Courses.Add(catalogCourse);
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var vm = await service.GetStudentCoursesAsync(student.Email);
+
+            Assert.Equal(0, vm.TotalEnrolledCount);
+            Assert.Equal(0, vm.TotalEnrolledCredits);
+            Assert.Empty(vm.EnrolledCourses);
         }
 
         [Fact]
@@ -138,10 +142,10 @@ namespace SIMS.Tests
             context.AuditLogs.Add(new SIMS.Models.Entities.AuditLog
             {
                 Id = Guid.NewGuid(),
-                Action = "Course Enrolled",
+                Action = "Profile Updated",
                 PerformedBy = "Nguyen Van An (BH70010)",
                 Role = "Student",
-                TargetEntity = "Course: APDP301",
+                TargetEntity = "Student: BH70010",
                 Timestamp = DateTime.UtcNow,
                 Severity = "Info"
             });
@@ -151,62 +155,179 @@ namespace SIMS.Tests
             var settingsA = await service.GetAccountSettingsAsync(studentA.Email);
 
             Assert.Single(settingsA.RecentSecurityLogs);
-            Assert.Equal("Course Enrolled", settingsA.RecentSecurityLogs[0].Action);
+            Assert.Equal("Profile Updated", settingsA.RecentSecurityLogs[0].Action);
         }
 
         [Fact]
-        public async Task EnrollCourseAsync_ScheduleOverlapWithExistingCourse_RejectsEnrollment()
+        public async Task GetStudentGradesAndCoursesAsync_HidesUnpublishedDraftScoresAndNotesAndComputesGradedCredits()
         {
             using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70020", email: "clash.student@fpt.edu.vn");
-            var existingCourse = TestDbContextFactory.CreateCourse("CLH101", "Morning Algorithms", credits: 3);
-            existingCourse.ScheduleTime = "Mon, Wed (09:00 - 11:00)";
-            var overlappingCourse = TestDbContextFactory.CreateCourse("CLH102", "Overlapping Networks", credits: 3);
-            overlappingCourse.ScheduleTime = "Wed, Fri (10:00 - 12:00)";
+            var student = TestDbContextFactory.CreateStudent("BH70030", "Draft Mask Student", email: "draftmask@fpt.edu.vn", gpa: 2.00);
+            var passedCourse = TestDbContextFactory.CreateCourse("PAS101", "Passed Course", credits: 4);
+            var failedCourse = TestDbContextFactory.CreateCourse("FAL102", "Failed Course", credits: 4);
+            var draftCourse = TestDbContextFactory.CreateCourse("DRF103", "Draft Course", credits: 3);
+
+            var passedEnr = TestDbContextFactory.CreateEnrollment(student.Id, passedCourse.CourseId, status: "Submitted", totalScore: 92.0, letterGrade: "A+");
+            var failedEnr = TestDbContextFactory.CreateEnrollment(student.Id, failedCourse.CourseId, status: "Submitted", totalScore: 40.0, letterGrade: "F");
+            var draftEnr = TestDbContextFactory.CreateEnrollment(student.Id, draftCourse.CourseId, status: "Draft");
+            draftEnr.AttendanceScore = 9.0;
+            draftEnr.MidtermScore = 22.0;
+            draftEnr.Note = "Internal draft memo";
 
             context.Students.Add(student);
-            context.Courses.AddRange(existingCourse, overlappingCourse);
-            context.Enrollments.Add(TestDbContextFactory.CreateEnrollment(student.Id, existingCourse.CourseId));
+            context.Courses.AddRange(passedCourse, failedCourse, draftCourse);
+            context.Enrollments.AddRange(passedEnr, failedEnr, draftEnr);
             await context.SaveChangesAsync();
 
             var service = new SqlStudentService(context);
-            var result = await service.EnrollCourseAsync(student.Email, overlappingCourse.CourseId);
 
-            Assert.False(result.Success);
-            Assert.Contains("conflict", result.Message, StringComparison.OrdinalIgnoreCase);
+            var gradesVm = await service.GetStudentGradesAsync(student.Email);
+            Assert.Equal(4, gradesVm.TotalEarnedCredits); // Only Passed (4 cr)
+            Assert.Equal(8, gradesVm.TotalGradedCredits); // Both Passed + Failed (4 + 4 cr)
+            Assert.Equal(16.0, gradesVm.TotalGradedQualityPoints, precision: 2);
+
+            var draftGradeRow = Assert.Single(gradesVm.CourseGrades, g => g.CourseCode == "DRF103");
+            Assert.False(draftGradeRow.IsGraded);
+            Assert.Equal("In Progress", draftGradeRow.Status);
+            Assert.Null(draftGradeRow.AttendanceScore);
+            Assert.Null(draftGradeRow.MidtermScore);
+            Assert.Null(draftGradeRow.Note);
+
+            var coursesVm = await service.GetStudentCoursesAsync(student.Email);
+            var draftCourseRow = Assert.Single(coursesVm.EnrolledCourses, c => c.CourseCode == "DRF103");
+            Assert.Null(draftCourseRow.AttendanceScore);
+            Assert.Null(draftCourseRow.MidtermScore);
+            Assert.Null(draftCourseRow.Note);
+
+            var (csvBytes, _) = await service.ExportGradesCsvAsync(student.Email);
+            var csvText = System.Text.Encoding.UTF8.GetString(csvBytes);
+            Assert.DoesNotContain("Internal draft memo", csvText);
         }
 
         [Fact]
-        public async Task DropCourseAsync_WithRecordedAttendance_IsBlocked()
+        public async Task GetStudentScheduleAsync_ExcludesSubmittedCoursesFromWeeklySessions()
         {
             using var context = TestDbContextFactory.CreateContext();
-            var student = TestDbContextFactory.CreateStudent("BH70021", email: "att.student@fpt.edu.vn");
-            var course = TestDbContextFactory.CreateCourse("ATT101", "Attendance Guard", credits: 3);
-            var enrollment = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId, status: "In Progress");
-            var attendance = new SIMS.Models.Entities.AttendanceRecord
+            var student = TestDbContextFactory.CreateStudent("BH70031", "Schedule Student", email: "sched.ro@fpt.edu.vn");
+            var submittedCourse = TestDbContextFactory.CreateCourse("OLD101", "Completed Course", credits: 3, scheduleTime: "Mon, Wed (09:00 - 11:00)");
+            var activeCourse = TestDbContextFactory.CreateCourse("ACT102", "Active Course", credits: 3, scheduleTime: "Mon, Wed (09:00 - 11:00)");
+
+            context.Students.Add(student);
+            context.Courses.AddRange(submittedCourse, activeCourse);
+            context.Enrollments.AddRange(
+                TestDbContextFactory.CreateEnrollment(student.Id, submittedCourse.CourseId, status: "Submitted", totalScore: 88, letterGrade: "A"),
+                TestDbContextFactory.CreateEnrollment(student.Id, activeCourse.CourseId, status: "In Progress"));
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var schedule = await service.GetStudentScheduleAsync(student.Email);
+
+            Assert.False(schedule.HasScheduleConflicts);
+            Assert.Empty(schedule.ConflictMessages);
+            Assert.DoesNotContain(schedule.Sessions, s => s.CourseCode == "OLD101");
+            Assert.Contains(schedule.Sessions, s => s.CourseCode == "ACT102");
+        }
+
+        [Fact]
+        public async Task CloseSupportTicketAsync_AllowsClosingResolvedAndOpenButBlocksClosed()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Support", "sup.fac@fpt.edu.vn");
+            var student = TestDbContextFactory.CreateStudent("BH70032", "Ticket Student", email: "ticket.st@fpt.edu.vn");
+            var resolvedTicket = TestDbContextFactory.CreateSupportTicket(student.Id, faculty.FacultyId, ticketCode: "ADV-2026-201", status: "Resolved");
+            var closedTicket = TestDbContextFactory.CreateSupportTicket(student.Id, faculty.FacultyId, ticketCode: "ADV-2026-202", status: "Closed");
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.SupportTickets.AddRange(resolvedTicket, closedTicket);
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+
+            var closeResolved = await service.CloseSupportTicketAsync(student.Email, resolvedTicket.Id);
+            Assert.True(closeResolved.Success);
+
+            var closeAlreadyClosed = await service.CloseSupportTicketAsync(student.Email, closedTicket.Id);
+            Assert.False(closeAlreadyClosed.Success);
+        }
+
+        [Fact]
+        public async Task GetStudentAttendanceAsync_AtRiskCourseOverridesHighOverallRateStanding()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH70033", "Att Student", email: "att.standing@fpt.edu.vn");
+            var courseA = TestDbContextFactory.CreateCourse("ATT201", "Perfect Course", credits: 3);
+            var courseB = TestDbContextFactory.CreateCourse("ATT202", "At Risk Course", credits: 3);
+            var enrA = TestDbContextFactory.CreateEnrollment(student.Id, courseA.CourseId);
+            var enrB = TestDbContextFactory.CreateEnrollment(student.Id, courseB.CourseId);
+
+            context.Students.Add(student);
+            context.Courses.AddRange(courseA, courseB);
+            context.Enrollments.AddRange(enrA, enrB);
+            for (int i = 1; i <= 10; i++)
             {
-                Id = Guid.NewGuid(),
-                EnrollmentId = enrollment.EnrollmentId,
-                SessionNumber = 1,
-                SessionDate = DateTime.UtcNow.Date,
-                TimeSlot = "09:00 - 11:00",
-                Room = "Lab 101",
-                Status = "Present",
-                RecordedAt = DateTime.UtcNow
-            };
-
-            context.Students.Add(student);
-            context.Courses.Add(course);
-            context.Enrollments.Add(enrollment);
-            context.AttendanceRecords.Add(attendance);
+                context.AttendanceRecords.Add(TestDbContextFactory.CreateAttendanceRecord(enrA.EnrollmentId, i, "Present"));
+            }
+            context.AttendanceRecords.Add(TestDbContextFactory.CreateAttendanceRecord(enrB.EnrollmentId, 1, "Present"));
+            context.AttendanceRecords.Add(TestDbContextFactory.CreateAttendanceRecord(enrB.EnrollmentId, 2, "Absent"));
             await context.SaveChangesAsync();
 
             var service = new SqlStudentService(context);
-            var result = await service.DropCourseAsync(student.Email, enrollment.EnrollmentId);
+            var vm = await service.GetStudentAttendanceAsync(student.Email);
 
-            Assert.False(result.Success);
-            Assert.Contains("attendance", result.Message, StringComparison.OrdinalIgnoreCase);
-            Assert.True(await context.Enrollments.AnyAsync(e => e.EnrollmentId == enrollment.EnrollmentId));
+            Assert.True(vm.OverallAttendanceRate >= 90.0);
+            Assert.Equal(1, vm.CoursesAtRiskCount);
+            Assert.Contains("At Risk", vm.AttendanceStanding, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task ExportScheduleIcsAsync_EscapesInjectedNewlinesAndComputesPerCourseRruleCount()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty(
+                facultyName: "Dr. Line\r\nSUMMARY:INJECTED;Dept,Name\\1",
+                email: "ics.fac@fpt.edu.vn",
+                department: "CS\nORGANIZER:evil@example.com");
+            var student = TestDbContextFactory.CreateStudent("BH70034", "ICS Student", email: "ics.student@fpt.edu.vn");
+            var twoDayCourse = TestDbContextFactory.CreateCourse(
+                courseCode: "ICS201",
+                courseName: "Calendar\r\nSTATUS:CANCELLED",
+                credits: 3,
+                facultyId: faculty.FacultyId,
+                scheduleTime: "Mon, Wed (09:00 - 11:00)",
+                room: "Hall A;B,C\nLOCATION:FAKE");
+            var oneDayCourse = TestDbContextFactory.CreateCourse(
+                courseCode: "ICS202",
+                courseName: "Single Day Lab",
+                credits: 2,
+                facultyId: faculty.FacultyId,
+                scheduleTime: "Fri (14:00 - 16:00)",
+                room: "Lab 101");
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.Courses.AddRange(twoDayCourse, oneDayCourse);
+            context.Enrollments.AddRange(
+                TestDbContextFactory.CreateEnrollment(student.Id, twoDayCourse.CourseId),
+                TestDbContextFactory.CreateEnrollment(student.Id, oneDayCourse.CourseId));
+            await context.SaveChangesAsync();
+
+            var service = new SqlStudentService(context);
+            var (content, fileName) = await service.ExportScheduleIcsAsync(student.Id.ToString("D"));
+
+            Assert.EndsWith(".ics", fileName);
+            var ics = System.Text.Encoding.UTF8.GetString(content);
+            var lines = ics.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
+            // Injected ICS properties must NEVER appear as standalone property lines
+            Assert.DoesNotContain(lines, l => l.StartsWith("SUMMARY:INJECTED", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("ORGANIZER:evil@example.com", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("STATUS:CANCELLED", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.StartsWith("LOCATION:FAKE", StringComparison.Ordinal));
+
+            // Dynamic RRULE counts: 15 weeks * 2 days = 30; 15 weeks * 1 day = 15
+            Assert.Contains("RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=30", ics);
+            Assert.Contains("RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=15", ics);
         }
     }
 }

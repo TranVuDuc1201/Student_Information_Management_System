@@ -25,6 +25,7 @@ namespace SIMS.Services.Implementations
             // Load ONLY courses owned by this authenticated faculty member
             var ownedCourses = await _context.Courses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(c => c.FacultyId == faculty.FacultyId)
                 .Include(c => c.Enrollments)
                     .ThenInclude(e => e.Student)
@@ -84,14 +85,21 @@ namespace SIMS.Services.Implementations
                     ? allAttendance.Select(a => a.SessionNumber).Distinct().Count()
                     : 0;
 
-                double? attendanceRate = null;
-                if (allAttendance.Any())
+                var studentAttendanceRates = new List<double>();
+                foreach (var enr in enrollments)
                 {
-                    int presentCount = allAttendance.Count(a => string.Equals(a.Status, "Present", StringComparison.OrdinalIgnoreCase));
-                    int lateCount = allAttendance.Count(a => string.Equals(a.Status, "Late", StringComparison.OrdinalIgnoreCase));
-                    int excusedCount = allAttendance.Count(a => string.Equals(a.Status, "Excused", StringComparison.OrdinalIgnoreCase));
-                    attendanceRate = AttendancePolicyHelper.CalculateAttendanceRate(presentCount, lateCount, excusedCount, allAttendance.Count);
+                    var recs = enr.AttendanceRecords;
+                    if (recs == null || !recs.Any()) continue;
+
+                    int presentCount = recs.Count(a => string.Equals(a.Status, "Present", StringComparison.OrdinalIgnoreCase));
+                    int lateCount = recs.Count(a => string.Equals(a.Status, "Late", StringComparison.OrdinalIgnoreCase));
+                    int excusedCount = recs.Count(a => string.Equals(a.Status, "Excused", StringComparison.OrdinalIgnoreCase));
+                    studentAttendanceRates.Add(AttendancePolicyHelper.CalculateAttendanceRate(presentCount, lateCount, excusedCount, recs.Count));
                 }
+
+                double? attendanceRate = studentAttendanceRates.Any()
+                    ? Math.Round(studentAttendanceRates.Average(), 1, MidpointRounding.AwayFromZero)
+                    : null;
 
                 var initialsPreview = enrollments
                     .Where(e => e.Student != null)
@@ -181,41 +189,47 @@ namespace SIMS.Services.Implementations
                 return (false, "Access denied. You can only update schedule or room details for courses assigned to you.");
             }
 
+            if (string.IsNullOrWhiteSpace(input.ScheduleTime) || string.IsNullOrWhiteSpace(input.Room))
+            {
+                return (false, "Schedule time and room location are required.");
+            }
+
             var newSchedule = input.ScheduleTime.Trim();
             var newRoom = input.Room.Trim();
+
+            if (newSchedule.Length > 100 || newRoom.Length > 100)
+            {
+                return (false, "Schedule time and room location cannot exceed 100 characters.");
+            }
+
+            if (!ScheduleParser.Parse(newSchedule).IsParsed)
+            {
+                return (false, "Invalid schedule format. Please use a format like 'Mon, Wed (09:00 - 11:30)'.");
+            }
 
             // Update ONLY ScheduleTime and Room (prevent over-posting of CourseCode, Credits, FacultyId)
             course.ScheduleTime = newSchedule;
             course.Room = newRoom;
 
             var enrolledStudentIds = course.Enrollments.Select(e => e.StudentId).Distinct().ToList();
-            var notifTitle = Truncate($"Schedule Updated: {course.CourseCode}", 150);
-            var notifMessage = Truncate($"Updated to {course.ScheduleTime} at {course.Room} by {faculty.FacultyName}.", 500);
+            var notifTitle = $"Schedule Updated: {course.CourseCode}";
+            var notifMessage = $"Updated to {course.ScheduleTime} at {course.Room} by {faculty.FacultyName}.";
 
             foreach (var studentId in enrolledStudentIds)
             {
-                await _context.Notifications.AddAsync(new Notification
-                {
-                    Id = Guid.NewGuid(),
-                    StudentId = studentId,
-                    Category = "Notice",
-                    Title = notifTitle,
-                    Message = notifMessage,
-                    IsUnread = true,
-                    Timestamp = DateTime.UtcNow
-                });
+                await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                    studentId,
+                    "Notice",
+                    notifTitle,
+                    notifMessage));
             }
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Course Logistics Updated",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Course: {course.CourseCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Course Logistics Updated",
+                faculty.FacultyName,
+                "Faculty",
+                $"Course: {course.CourseCode}",
+                actorUserId: faculty.FacultyId));
 
             await _context.SaveChangesAsync();
 
@@ -266,33 +280,24 @@ namespace SIMS.Services.Implementations
                 return (false, "Cannot broadcast announcement because no students are currently enrolled in this course.");
             }
 
-            var notifTitle = Truncate($"[{course.CourseCode}] {input.Title.Trim()}", 150);
-            var notifMessage = Truncate($"{input.Message.Trim()} — {faculty.FacultyName}", 500);
+            var notifTitle = $"[{course.CourseCode}] {input.Title.Trim()}";
+            var notifMessage = $"{input.Message.Trim()} — {faculty.FacultyName}";
 
             foreach (var studentId in enrolledStudentIds)
             {
-                await _context.Notifications.AddAsync(new Notification
-                {
-                    Id = Guid.NewGuid(),
-                    StudentId = studentId,
-                    Category = normalizedCategory,
-                    Title = notifTitle,
-                    Message = notifMessage,
-                    IsUnread = true,
-                    Timestamp = DateTime.UtcNow
-                });
+                await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                    studentId,
+                    normalizedCategory,
+                    notifTitle,
+                    notifMessage));
             }
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Course Announcement Broadcast",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Course: {course.CourseCode} ({enrolledStudentIds.Count} recipients)",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Course Announcement Broadcast",
+                faculty.FacultyName,
+                "Faculty",
+                $"Course: {course.CourseCode} ({enrolledStudentIds.Count} recipients)",
+                actorUserId: faculty.FacultyId));
 
             await _context.SaveChangesAsync();
 

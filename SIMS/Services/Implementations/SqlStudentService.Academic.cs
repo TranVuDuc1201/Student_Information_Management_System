@@ -25,17 +25,14 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            var student = await _context.Students
-                .AsNoTracking()
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
                 .AsSplitQuery()
                 .Include(s => s.GpaHistories)
                 .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(10))
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.Course)
                         .ThenInclude(c => c.Faculty)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -58,6 +55,8 @@ namespace SIMS.Services.Implementations
             int gradedCount = 0;
             int inProgressCount = 0;
             int passedCount = 0;
+            int totalGradedCredits = 0;
+            double totalGradedQualityPoints = 0;
             double totalScoreSum = 0;
             int scoredCount = 0;
 
@@ -85,6 +84,8 @@ namespace SIMS.Services.Implementations
                     if (isGraded)
                     {
                         gradedCount++;
+                        totalGradedCredits += course.Credits;
+                        totalGradedQualityPoints += (gradePoint ?? 0.0) * course.Credits;
                         if (isPassed)
                         {
                             passedCount++;
@@ -106,6 +107,7 @@ namespace SIMS.Services.Implementations
                         distribution["In Progress"]++;
                     }
 
+                    // Mask unpublished Draft component scores, totals, and faculty notes from students
                     allCourseGrades.Add(new CourseGradeItemViewModel
                     {
                         EnrollmentId = enrollment.EnrollmentId,
@@ -115,15 +117,15 @@ namespace SIMS.Services.Implementations
                         Credits = course.Credits,
                         InstructorName = course.Faculty?.FacultyName ?? "Assigned Faculty",
                         Department = course.Faculty?.Department ?? "General Studies",
-                        AttendanceScore = enrollment.AttendanceScore,
-                        MidtermScore = enrollment.MidtermScore,
-                        AssignmentScore = enrollment.AssignmentScore,
-                        FinalScore = enrollment.FinalScore,
-                        TotalScore = enrollment.TotalScore,
+                        AttendanceScore = isGraded ? enrollment.AttendanceScore : null,
+                        MidtermScore = isGraded ? enrollment.MidtermScore : null,
+                        AssignmentScore = isGraded ? enrollment.AssignmentScore : null,
+                        FinalScore = isGraded ? enrollment.FinalScore : null,
+                        TotalScore = isGraded ? enrollment.TotalScore : null,
                         GradePoint4Scale = gradePoint,
                         LetterGrade = isGraded ? letterGrade : "N/A",
-                        Status = string.IsNullOrWhiteSpace(enrollment.Status) ? "In Progress" : enrollment.Status,
-                        Note = enrollment.Note,
+                        Status = isGraded ? "Submitted" : "In Progress",
+                        Note = isGraded ? enrollment.Note : null,
                         IsGraded = isGraded,
                         IsPassed = isPassed
                     });
@@ -200,10 +202,12 @@ namespace SIMS.Services.Implementations
                 MajorProgram = string.IsNullOrWhiteSpace(student.Program) ? "Undergraduate Program" : $"{student.Program} (B.Sc)",
                 AvatarUrl = DefaultAvatarUrl,
                 EnrollmentDate = student.EnrollmentDate,
-                AcademicStanding = gradedCount == 0 && student.Gpa <= 0 ? "New Student" : GetAcademicStanding(student.Gpa),
+                AcademicStanding = GradingHelper.GetAcademicStanding(student.Gpa, gradedCount),
                 CumulativeGpa = Math.Round(student.Gpa, 2, MidpointRounding.AwayFromZero),
                 MaxGpa = 4.0,
                 TotalEarnedCredits = totalEarnedCredits,
+                TotalGradedCredits = totalGradedCredits,
+                TotalGradedQualityPoints = Math.Round(totalGradedQualityPoints, 4, MidpointRounding.AwayFromZero),
                 TotalAttemptedCredits = totalAttemptedCredits,
                 RequiredCredits = 135,
                 GradedCoursesCount = gradedCount,
@@ -260,7 +264,7 @@ namespace SIMS.Services.Implementations
                     c.Note ?? string.Empty);
             }
 
-            var safeCode = string.IsNullOrWhiteSpace(data.StudentCode) ? "Student" : data.StudentCode.Trim();
+            var safeCode = CsvExportHelper.SanitizeFileNameSegment(data.StudentCode, "Student");
             var fileName = $"SIMS_Transcript_{safeCode}_{DateTime.UtcNow:yyyyMMdd}.csv";
 
             return (builder.BuildBytes(), fileName);
@@ -273,15 +277,13 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            var student = await _context.Students
-                .AsNoTracking()
-                .Include(s => s.Notifications)
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
+                .AsSplitQuery()
+                .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(10))
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.Course)
                         .ThenInclude(c => c.Faculty)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -311,6 +313,13 @@ namespace SIMS.Services.Implementations
                     if (course == null) continue;
 
                     enrolledCount++;
+
+                    // Exclude already-completed (Submitted) courses from the active weekly timetable and .ics export
+                    if (string.Equals(enrollment.Status, "Submitted", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     var variant = colorVariants[colorIndex % colorVariants.Length];
                     colorIndex++;
 
@@ -462,6 +471,7 @@ namespace SIMS.Services.Implementations
                 TodayClassesCount = orderedAllSessions.Count(s => s.IsToday),
                 TotalWeeklySessions = orderedAllSessions.Count,
                 TotalWeeklyHours = Math.Round(orderedAllSessions.Sum(s => s.DurationHours), 1),
+                CurrentDayOfWeek = today,
                 CurrentDayName = today.ToString(),
                 HasScheduleConflicts = conflictMessages.Any(),
                 ConflictMessages = conflictMessages,
@@ -476,7 +486,7 @@ namespace SIMS.Services.Implementations
         public async Task<(byte[] Content, string FileName)> ExportScheduleIcsAsync(string userEmail)
         {
             var schedule = await GetStudentScheduleAsync(userEmail);
-            var safeCode = string.IsNullOrWhiteSpace(schedule.StudentCode) ? "Student" : schedule.StudentCode.Trim();
+            var safeCode = CsvExportHelper.SanitizeFileNameSegment(schedule.StudentCode, "Student");
             var dtStamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
             var todayDate = DateTime.Today;
 
@@ -512,22 +522,32 @@ namespace SIMS.Services.Implementations
                 var dtStart = firstDate.Add(first.StartTime).ToString("yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture);
                 var dtEnd = firstDate.Add(first.EndTime).ToString("yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture);
 
+                const int semesterWeeks = 15;
+                int occurrenceCount = semesterWeeks * days.Count;
+
                 var summary = $"{first.CourseCode} - {first.CourseName}";
-                var description = $"Instructor: {first.InstructorName}\\nDepartment: {first.Department}\\nCredits: {first.Credits}\\nSchedule: {first.RawScheduleTime}";
+                var descriptionLines = new List<string>
+                {
+                    $"Instructor: {EscapeIcsText(first.InstructorName)}",
+                    $"Department: {EscapeIcsText(first.Department)}",
+                    $"Credits: {first.Credits}",
+                    $"Schedule: {EscapeIcsText(first.RawScheduleTime)}"
+                };
                 if (!string.IsNullOrWhiteSpace(first.InstructorEmail))
                 {
-                    description += $"\\nEmail: {first.InstructorEmail}";
+                    descriptionLines.Add($"Email: {EscapeIcsText(first.InstructorEmail)}");
                 }
+                var escapedDescription = string.Join("\\n", descriptionLines);
 
                 sb.Append("BEGIN:VEVENT\r\n");
-                sb.Append($"UID:{first.CourseId:N}-{first.StartTime:hhmm}@sims.edu\r\n");
+                sb.Append($"UID:{first.CourseId:N}-{first.StartTime:hhmm}-{first.EndTime:hhmm}@sims.edu\r\n");
                 sb.Append($"DTSTAMP:{dtStamp}\r\n");
                 sb.Append($"DTSTART:{dtStart}\r\n");
                 sb.Append($"DTEND:{dtEnd}\r\n");
-                sb.Append($"RRULE:FREQ=WEEKLY;BYDAY={byDayList};COUNT=30\r\n");
+                sb.Append($"RRULE:FREQ=WEEKLY;BYDAY={byDayList};COUNT={occurrenceCount}\r\n");
                 sb.Append($"SUMMARY:{EscapeIcsText(summary)}\r\n");
                 sb.Append($"LOCATION:{EscapeIcsText(first.Room)}\r\n");
-                sb.Append($"DESCRIPTION:{EscapeIcsTextPreserveNewlines(description)}\r\n");
+                sb.Append($"DESCRIPTION:{escapedDescription}\r\n");
                 sb.Append("STATUS:CONFIRMED\r\n");
                 sb.Append("END:VEVENT\r\n");
             }

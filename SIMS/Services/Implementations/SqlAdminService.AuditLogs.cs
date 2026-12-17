@@ -58,10 +58,21 @@ namespace SIMS.Services.Implementations
         {
             var query = BuildFilteredAuditLogsQuery(role, severity, search);
 
-            var totalLogs = await query.CountAsync();
-            var infoCount = await query.CountAsync(a => a.Severity.ToLower() == "info");
-            var warningCount = await query.CountAsync(a => a.Severity.ToLower() == "warning");
-            var criticalCount = await query.CountAsync(a => a.Severity.ToLower() == "critical");
+            var severityCounts = await query
+                .GroupBy(a => a.Severity)
+                .Select(g => new { Severity = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            var totalLogs = severityCounts.Sum(x => x.Count);
+            var infoCount = severityCounts
+                .Where(x => string.Equals(x.Severity, "Info", StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count);
+            var warningCount = severityCounts
+                .Where(x => string.Equals(x.Severity, "Warning", StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count);
+            var criticalCount = severityCounts
+                .Where(x => string.Equals(x.Severity, "Critical", StringComparison.OrdinalIgnoreCase))
+                .Sum(x => x.Count);
 
             var orderedProjected = query
                 .OrderByDescending(a => a.Timestamp)

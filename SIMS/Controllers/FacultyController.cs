@@ -41,8 +41,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -83,7 +82,7 @@ namespace SIMS.Controllers
                 TempData["ErrorMessage"] = message;
             }
 
-            return RedirectToAction(nameof(Index), new { courseId = input.CourseId });
+            return RedirectToAction(nameof(Index), new { courseId = input?.CourseId });
         }
 
         [HttpGet]
@@ -107,8 +106,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -128,8 +126,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -202,6 +199,13 @@ namespace SIMS.Controllers
         }
 
 
+
+        private async Task<IActionResult> SignOutMissingFacultyAsync()
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
+            return RedirectToAction("Login", "Auth");
+        }
 
         private string? GetFacultyIdentifier()
         {

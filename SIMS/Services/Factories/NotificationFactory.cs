@@ -37,6 +37,29 @@ namespace SIMS.Services.Factories
                 "Course Dropped",
                 $"You have dropped {courseCode} - {courseName} from your active schedule.");
 
+        public static Notification CourseAssignedByAdmin(
+            Guid studentId,
+            string courseCode,
+            string courseName,
+            int credits,
+            string performedBy)
+            => Create(
+                studentId,
+                "Enrollment",
+                $"Course Assigned: {courseCode}",
+                $"Academic Administration ({performedBy}) has assigned you to {courseCode} - {courseName} ({credits} Credits).");
+
+        public static Notification CourseUnassignedByAdmin(
+            Guid studentId,
+            string courseCode,
+            string courseName,
+            string performedBy)
+            => Create(
+                studentId,
+                "Enrollment",
+                $"Course Removed: {courseCode}",
+                $"Academic Administration ({performedBy}) has removed {courseCode} - {courseName} from your assigned schedule.");
+
         public static Notification SecurityAlert(Guid studentId, string title, string message)
             => Create(studentId, "Security", title, message);
 

@@ -42,7 +42,8 @@ namespace SIMS.Tests
             Assert.True(studentResult.Success);
             Assert.Equal("Student", studentResult.Role);
             Assert.Equal("Student", studentResult.RedirectController);
-            Assert.Equal("BH90001", studentResult.Identifier);
+            Assert.Equal(student.Id.ToString("D"), studentResult.Identifier);
+            Assert.Equal("student.a@fpt.edu.vn", studentResult.Email);
 
             var facultyResult = await service.AuthenticateAsync(new LoginViewModel
             {
@@ -53,7 +54,8 @@ namespace SIMS.Tests
             Assert.True(facultyResult.Success);
             Assert.Equal("Faculty", facultyResult.Role);
             Assert.Equal("Faculty", facultyResult.RedirectController);
-            Assert.Equal("faculty.b@fpt.edu.vn", facultyResult.Identifier);
+            Assert.Equal(faculty.FacultyId.ToString("D"), facultyResult.Identifier);
+            Assert.Equal("faculty.b@fpt.edu.vn", facultyResult.Email);
 
             var adminResult = await service.AuthenticateAsync(new LoginViewModel
             {
@@ -64,7 +66,8 @@ namespace SIMS.Tests
             Assert.True(adminResult.Success);
             Assert.Equal("SystemAdmin", adminResult.Role);
             Assert.Equal("Admin", adminResult.RedirectController);
-            Assert.Equal("admin.c@fpt.edu.vn", adminResult.Identifier);
+            Assert.Equal(admin.Id.ToString("D"), adminResult.Identifier);
+            Assert.Equal("admin.c@fpt.edu.vn", adminResult.Email);
         }
 
         [Fact]
@@ -160,6 +163,149 @@ namespace SIMS.Tests
             Assert.Equal("ghost.user@fpt.edu.vn", log.PerformedBy);
             Assert.Contains("ghost.user@fpt.edu.vn", log.TargetEntity);
             Assert.Contains("127.0.0.1", log.TargetEntity);
+        }
+
+        [Fact]
+        public async Task RegisterStudentAsync_CrossTableEmailCollisionOrInvalidStudentCode_IsRejected()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Vance", "vance.reg@fpt.edu.vn");
+            var admin = TestDbContextFactory.CreateSystemAdmin("Root Admin", "admin.reg@fpt.edu.vn");
+            context.Faculties.Add(faculty);
+            context.SystemAdmins.Add(admin);
+            await context.SaveChangesAsync();
+
+            var service = new SqlAuthService(context);
+
+            // Reject student registering with Faculty email
+            var facultyEmailCollision = await service.RegisterStudentAsync(new RegisterViewModel
+            {
+                StudentCode = "BH91001",
+                FullName = "Imposter One",
+                Email = "VANCE.REG@fpt.edu.vn",
+                Program = "Software Engineering",
+                Password = "ValidPass123",
+                ConfirmPassword = "ValidPass123"
+            });
+            Assert.False(facultyEmailCollision.Success);
+
+            // Reject student registering with SystemAdmin email
+            var adminEmailCollision = await service.RegisterStudentAsync(new RegisterViewModel
+            {
+                StudentCode = "BH91002",
+                FullName = "Imposter Two",
+                Email = "admin.reg@fpt.edu.vn",
+                Program = "Software Engineering",
+                Password = "ValidPass123",
+                ConfirmPassword = "ValidPass123"
+            });
+            Assert.False(adminEmailCollision.Success);
+
+            // Reject StudentCode containing '@' (email-like collision attempt)
+            var badCode = await service.RegisterStudentAsync(new RegisterViewModel
+            {
+                StudentCode = "an@fpt.edu.vn",
+                FullName = "Bad Code Student",
+                Email = "valid.unique@fpt.edu.vn",
+                Program = "Software Engineering",
+                Password = "ValidPass123",
+                ConfirmPassword = "ValidPass123"
+            });
+            Assert.False(badCode.Success);
+            Assert.Equal(0, await context.Students.CountAsync());
+        }
+
+        [Fact]
+        public async Task AuthenticateAsync_ArchivedStudentWithValidPassword_BlocksLoginAndRecordsWarningAuditLog()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent(
+                studentCode: "BH90100",
+                fullName: "Archived Student",
+                email: "archived.login@fpt.edu.vn",
+                password: "ValidPass123",
+                status: "Archived");
+            context.Students.Add(student);
+            await context.SaveChangesAsync();
+
+            var service = new SqlAuthService(context);
+            var result = await service.AuthenticateAsync(new LoginViewModel
+            {
+                Username = "BH90100",
+                Password = "ValidPass123",
+                Role = UserRoleType.Academic
+            });
+
+            Assert.False(result.Success);
+            Assert.Contains("archived", result.Message, System.StringComparison.OrdinalIgnoreCase);
+
+            var log = await context.AuditLogs.SingleAsync();
+            Assert.Equal("Archived Login Blocked", log.Action);
+            Assert.Equal("Warning", log.Severity);
+        }
+
+        [Fact]
+        public async Task AuthenticateAsync_FacultyNameLoginIsRejected_WhileFacultyEmailSucceeds()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty(
+                facultyName: "Dr. Unique Name",
+                email: "unique.faculty@fpt.edu.vn",
+                password: "FacultyPass1!");
+            context.Faculties.Add(faculty);
+            await context.SaveChangesAsync();
+
+            var service = new SqlAuthService(context);
+
+            var byName = await service.AuthenticateAsync(new LoginViewModel
+            {
+                Username = "Dr. Unique Name",
+                Password = "FacultyPass1!",
+                Role = UserRoleType.Academic
+            });
+            Assert.False(byName.Success);
+
+            var byEmail = await service.AuthenticateAsync(new LoginViewModel
+            {
+                Username = "UNIQUE.FACULTY@fpt.edu.vn",
+                Password = "FacultyPass1!",
+                Role = UserRoleType.Academic
+            });
+            Assert.True(byEmail.Success);
+            Assert.Equal(faculty.FacultyId.ToString("D"), byEmail.Identifier);
+            Assert.Equal("unique.faculty@fpt.edu.vn", byEmail.Email);
+        }
+
+        [Fact]
+        public async Task PrimaryKeyIdentityResolution_WorksAcrossStudentFacultyAndAdminServices()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH92001", "PK Student", "pk.student@fpt.edu.vn", "StudentPass1!");
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. PK Faculty", "pk.faculty@fpt.edu.vn", "FacultyPass1!");
+            var admin = TestDbContextFactory.CreateSystemAdmin("PK Admin", "pk.admin@fpt.edu.vn", "AdminPass1!");
+
+            context.Students.Add(student);
+            context.Faculties.Add(faculty);
+            context.SystemAdmins.Add(admin);
+            await context.SaveChangesAsync();
+
+            var studentService = new SqlStudentService(context);
+            var facultyService = new SqlFacultyService(context);
+            var adminService = new SqlAdminService(context);
+
+            var studentDashboard = await studentService.GetDashboardDataAsync(student.Id.ToString("D"));
+            Assert.Equal("BH92001", studentDashboard.StudentCode);
+
+            var facultyPortal = await facultyService.GetGradebookAsync(faculty.FacultyId.ToString("D"));
+            Assert.Equal("Dr. PK Faculty", facultyPortal.FacultyName);
+
+            // FacultyName must no longer resolve in SqlFacultyService
+            await Assert.ThrowsAsync<System.Collections.Generic.KeyNotFoundException>(() =>
+                facultyService.GetGradebookAsync("Dr. PK Faculty"));
+
+            var adminSettings = await adminService.GetAdminSettingsAsync(admin.Id.ToString("D"));
+            Assert.NotNull(adminSettings);
+            Assert.Equal("pk.admin@fpt.edu.vn", adminSettings!.Email);
         }
     }
 }

@@ -84,6 +84,9 @@ namespace SIMS.Services.Implementations
             return value.Substring(0, maxLength - 3) + "...";
         }
 
+        private Task RecalculateStudentGpaAndHistoryAsync(IEnumerable<Guid> studentIds)
+            => GpaRecalculationHelper.RecalculateStudentGpaAndHistoryAsync(_context, studentIds);
+
         private async Task<Faculty> ResolveFacultyAsync(string facultyEmail, bool asNoTracking)
         {
             if (string.IsNullOrWhiteSpace(facultyEmail))
@@ -91,11 +94,19 @@ namespace SIMS.Services.Implementations
                 throw new KeyNotFoundException("Authenticated faculty identity is missing.");
             }
 
-            var normalized = facultyEmail.Trim().ToLowerInvariant();
+            var trimmed = facultyEmail.Trim();
             var query = asNoTracking ? _context.Faculties.AsNoTracking() : _context.Faculties.AsQueryable();
 
-            var faculty = await query.FirstOrDefaultAsync(f =>
-                f.Email.ToLower() == normalized || f.FacultyName.ToLower() == normalized);
+            Faculty? faculty;
+            if (Guid.TryParse(trimmed, out var facultyId))
+            {
+                faculty = await query.FirstOrDefaultAsync(f => f.FacultyId == facultyId);
+            }
+            else
+            {
+                var normalized = trimmed.ToLowerInvariant();
+                faculty = await query.FirstOrDefaultAsync(f => f.Email.ToLower() == normalized);
+            }
 
             if (faculty == null)
             {

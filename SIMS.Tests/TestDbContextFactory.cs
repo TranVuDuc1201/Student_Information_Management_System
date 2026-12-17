@@ -78,13 +78,15 @@ namespace SIMS.Tests
             int credits = 4,
             Guid? facultyId = null,
             string scheduleTime = "Mon, Wed (09:00 - 11:30)",
-            string room = "Lab 402")
+            string room = "Lab 402",
+            string semester = "Semester 1")
         {
             return new Course
             {
                 CourseId = Guid.NewGuid(),
                 CourseCode = courseCode,
                 CourseName = courseName,
+                Semester = semester,
                 Credits = credits,
                 ScheduleTime = scheduleTime,
                 Room = room,

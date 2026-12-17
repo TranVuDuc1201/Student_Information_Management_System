@@ -10,13 +10,6 @@ namespace SIMS.Data
         public SimsDbContext(DbContextOptions<SimsDbContext> options) : base(options)
         {
         }
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            optionsBuilder.ConfigureWarnings(warnings =>
-                warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
-
-            base.OnConfiguring(optionsBuilder);
-        }
 
         // Database Tables
         public DbSet<Student> Students { get; set; } = null!;
@@ -108,6 +101,8 @@ namespace SIMS.Data
                 entity.HasKey(a => a.Id);
                 entity.HasIndex(a => a.Timestamp);
                 entity.HasIndex(a => a.Severity);
+                entity.HasIndex(a => a.ActorUserId);
+                entity.HasIndex(a => a.TargetUserId);
             });
 
             // 6. SystemAdmin Configuration
@@ -194,6 +189,7 @@ namespace SIMS.Data
                     Id = adminId,
                     Email = "adminduc000@gmail.com",
                     PasswordHash = adminPasswordHash,
+                    SecurityStamp = "a1b2c3d4e5f640008000000000000001",
                     FullName = "Duc Tran (System Admin)"
                 }
             );
@@ -206,6 +202,7 @@ namespace SIMS.Data
                     FacultyName = "Dr. Michael Vance",
                     Email = "vancem@fpt.edu.vn",
                     PasswordHash = defaultUserPasswordHash,
+                    SecurityStamp = "a1b2c3d4e5f640008000000000000002",
                     Department = "Department of Software Engineering & Architecture"
                 }
             );
@@ -217,6 +214,7 @@ namespace SIMS.Data
                     CourseId = course1Id,
                     CourseCode = "APDP301",
                     CourseName = "Applied Programming & Design Principles",
+                    Semester = "Semester 1",
                     Credits = 4,
                     ScheduleTime = "Mon, Wed (09:00 - 11:30)",
                     Room = "Lab 402 - Tech Wing",
@@ -227,6 +225,7 @@ namespace SIMS.Data
                     CourseId = course2Id,
                     CourseCode = "CS402",
                     CourseName = "Cloud Architecture & Microservices",
+                    Semester = "Semester 2",
                     Credits = 3,
                     ScheduleTime = "Tue, Thu (13:30 - 15:30)",
                     Room = "Auditorium 2B",
@@ -243,6 +242,7 @@ namespace SIMS.Data
                     FullName = "Tran Vu Duc",
                     Email = "ductvbh02383@fpt.edu.vn",
                     PasswordHash = defaultUserPasswordHash,
+                    SecurityStamp = "a1b2c3d4e5f640008000000000000003",
                     Program = "Software Engineering",
                     EnrollmentDate = new DateTime(2023, 9, 1, 0, 0, 0, DateTimeKind.Utc),
                     Status = "Active",
@@ -332,7 +332,7 @@ namespace SIMS.Data
                     AssignmentScore = 18.0,
                     FinalScore = 34.0,
                     TotalScore = 86.5,
-                    LetterGrade = "A-",
+                    LetterGrade = "A",
                     Status = "Submitted",
                     Note = "Solid cloud architecture patterns."
                 }

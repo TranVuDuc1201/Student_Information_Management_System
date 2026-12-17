@@ -25,6 +25,7 @@ namespace SIMS.Services.Implementations
             // Load ONLY courses owned by this authenticated faculty member
             var ownedCourses = await _context.Courses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(c => c.FacultyId == faculty.FacultyId)
                 .Include(c => c.Enrollments)
                     .ThenInclude(e => e.Student)
@@ -203,7 +204,7 @@ namespace SIMS.Services.Implementations
             vm.TotalEnrolled = studentRows.Count;
             vm.AtRiskStudentsCount = atRiskCount;
             vm.CourseAverageAttendanceRate = studentRatesWithRecords.Any()
-                ? Math.Round(studentRatesWithRecords.Average(), 1)
+                ? Math.Round(studentRatesWithRecords.Average(), 1, MidpointRounding.AwayFromZero)
                 : null;
 
             return vm;
@@ -270,11 +271,16 @@ namespace SIMS.Services.Implementations
             var cleanRoom = Truncate(input.Room.Trim(), 100);
             var nowUtc = DateTime.UtcNow;
 
-            var studentsNeedingGpaRecalc = new HashSet<Guid>();
             int processedCount = 0;
             int absentNotificationsCount = 0;
+            int skippedSubmittedSyncCount = 0;
 
-            foreach (var entry in input.Entries)
+            var deduplicatedEntries = input.Entries
+                .GroupBy(e => e.EnrollmentId)
+                .Select(g => g.Last())
+                .ToList();
+
+            foreach (var entry in deduplicatedEntries)
             {
                 // Second IDOR guard: ignore any EnrollmentId not belonging to this course
                 if (!enrollmentMap.TryGetValue(entry.EnrollmentId, out var enrollment))
@@ -291,6 +297,9 @@ namespace SIMS.Services.Implementations
 
                 var existingRecord = enrollment.AttendanceRecords
                     .FirstOrDefault(r => r.SessionNumber == input.SessionNumber);
+
+                bool wasPreviouslyAbsent = existingRecord != null
+                    && string.Equals(existingRecord.Status, "Absent", StringComparison.OrdinalIgnoreCase);
 
                 if (existingRecord != null)
                 {
@@ -332,43 +341,36 @@ namespace SIMS.Services.Implementations
 
                 double rate = AttendancePolicyHelper.CalculateAttendanceRate(presentCount, lateCount, excusedCount, totalSessions);
 
-                // Optional Gradebook Attendance Score Sync (0.0 - 10.0)
+                // Optional Gradebook Attendance Score Sync (0.0 - 10.0) — protect already-Submitted rows from silent overwrite
                 if (input.SyncAttendanceScoreToGradebook && totalSessions > 0)
                 {
-                    enrollment.AttendanceScore = AttendancePolicyHelper.CalculateAttendanceScore(rate);
-
                     if (string.Equals(enrollment.Status, "Submitted", StringComparison.OrdinalIgnoreCase))
                     {
-                        double totalScore = Math.Round(
-                            (enrollment.AttendanceScore ?? 0) +
-                            (enrollment.MidtermScore ?? 0) +
-                            (enrollment.AssignmentScore ?? 0) +
-                            (enrollment.FinalScore ?? 0), 2);
-                        enrollment.TotalScore = totalScore;
-                        enrollment.LetterGrade = GradingHelper.GetLetterGrade(totalScore);
-                        studentsNeedingGpaRecalc.Add(enrollment.StudentId);
+                        skippedSubmittedSyncCount++;
+                    }
+                    else
+                    {
+                        enrollment.AttendanceScore = AttendancePolicyHelper.CalculateAttendanceScore(rate);
                     }
                 }
 
-                // Notify student when marked Absent
-                if (string.Equals(normalizedStatus, "Absent", StringComparison.OrdinalIgnoreCase))
+                // Notify student ONLY when newly marked Absent (avoid duplicate alerts on session edits)
+                if (string.Equals(normalizedStatus, "Absent", StringComparison.OrdinalIgnoreCase) && !wasPreviouslyAbsent)
                 {
                     bool isAtRisk = AttendancePolicyHelper.IsAtRisk(rate, absentCount, totalSessions);
                     string baseMsg = $"You were marked Absent for {course.CourseCode} Session #{input.SessionNumber} on {utcSessionDate:MMM dd, yyyy} ({cleanTimeSlot}). Current attendance: {rate:0.0}%.";
+                    string riskReasonMsg = rate < AttendancePolicyHelper.MinimumAttendancePercentage
+                        ? "Warning: Your attendance rate is below the 80% minimum threshold — exam eligibility is at risk."
+                        : $"Warning: You have exceeded the maximum allowed absences ({AttendancePolicyHelper.MaximumAllowedAbsences}) — exam eligibility is at risk.";
                     string fullMsg = isAtRisk
-                        ? $"{baseMsg} Warning: Your attendance rate is below the 80% minimum threshold — exam eligibility is at risk."
+                        ? $"{baseMsg} {riskReasonMsg}"
                         : baseMsg;
 
-                    await _context.Notifications.AddAsync(new Notification
-                    {
-                        Id = Guid.NewGuid(),
-                        StudentId = enrollment.StudentId,
-                        Category = "Attendance",
-                        Title = Truncate($"Absence Recorded: {course.CourseCode} (Session #{input.SessionNumber})", 150),
-                        Message = Truncate(fullMsg, 500),
-                        IsUnread = true,
-                        Timestamp = nowUtc
-                    });
+                    await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                        enrollment.StudentId,
+                        "Attendance",
+                        $"Absence Recorded: {course.CourseCode} (Session #{input.SessionNumber})",
+                        fullMsg));
                     absentNotificationsCount++;
                 }
             }
@@ -378,55 +380,32 @@ namespace SIMS.Services.Implementations
                 return (false, "No valid student enrollments matched this course.");
             }
 
-            // Recalculate cumulative 4.0 GPA if any Submitted enrollments were synced
-            if (studentsNeedingGpaRecalc.Any())
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                isEdit ? "Attendance Session Updated" : "Attendance Session Recorded",
+                faculty.FacultyName,
+                "Faculty",
+                $"Course: {course.CourseCode} | Session #{input.SessionNumber}",
+                actorUserId: faculty.FacultyId));
+
+            try
             {
-                var affectedStudents = await _context.Students
-                    .Include(s => s.Enrollments)
-                        .ThenInclude(e => e.Course)
-                    .Where(s => studentsNeedingGpaRecalc.Contains(s.Id))
-                    .ToListAsync();
-
-                foreach (var student in affectedStudents)
-                {
-                    double weightedPoints = 0;
-                    int totalCredits = 0;
-
-                    foreach (var enr in student.Enrollments)
-                    {
-                        if (!string.Equals(enr.Status, "Submitted", StringComparison.OrdinalIgnoreCase) || !enr.TotalScore.HasValue)
-                        {
-                            continue;
-                        }
-
-                        int credits = enr.Course?.Credits > 0 ? enr.Course.Credits : 3;
-                        double gp = GradingHelper.ComputeGradePoint4Scale(enr.LetterGrade, enr.TotalScore);
-                        weightedPoints += gp * credits;
-                        totalCredits += credits;
-                    }
-
-                    if (totalCredits > 0)
-                    {
-                        student.Gpa = Math.Round(weightedPoints / totalCredits, 2);
-                    }
-                }
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return (false, "Another update modified these attendance or grade records simultaneously. Please refresh and try again.");
+            }
+            catch (DbUpdateException)
+            {
+                return (false, "Could not save attendance session due to a concurrent database conflict. Please refresh and try again.");
             }
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = isEdit ? "Attendance Session Updated" : "Attendance Session Recorded",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Course: {course.CourseCode} | Session #{input.SessionNumber}",
-                Timestamp = nowUtc,
-                Severity = "Info"
-            });
-
-            await _context.SaveChangesAsync();
-
             var actionVerb = isEdit ? "Updated" : "Recorded";
-            var syncNote = input.SyncAttendanceScoreToGradebook ? " Grade Book attendance scores synced." : string.Empty;
+            var syncNote = input.SyncAttendanceScoreToGradebook
+                ? (skippedSubmittedSyncCount > 0
+                    ? $" Grade Book attendance scores synced ({skippedSubmittedSyncCount} finalized row(s) left locked)."
+                    : " Grade Book attendance scores synced.")
+                : string.Empty;
             var absentNote = absentNotificationsCount > 0 ? $" {absentNotificationsCount} absence alert(s) sent." : string.Empty;
             return (true, $"{actionVerb} Session #{input.SessionNumber} attendance for {processedCount} {(processedCount == 1 ? "student" : "students")} in {course.CourseCode}.{syncNote}{absentNote}");
         }
@@ -438,6 +417,7 @@ namespace SIMS.Services.Implementations
             // IDOR Prevention: verify course ownership
             var course = await _context.Courses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(c => c.Enrollments)
                     .ThenInclude(e => e.Student)
                 .Include(c => c.Enrollments)
@@ -461,7 +441,6 @@ namespace SIMS.Services.Implementations
                 .OrderBy(n => n)
                 .ToList();
 
-            var sb = new StringBuilder();
             var headerCols = new List<string>
             {
                 "Student Code",
@@ -476,7 +455,9 @@ namespace SIMS.Services.Implementations
                 "Eligibility Status"
             };
             headerCols.AddRange(sessionNumbers.Select(n => $"Session #{n}"));
-            sb.AppendLine(string.Join(",", headerCols.Select(CsvExportHelper.EscapeCsvField)));
+
+            var builder = new CsvDocumentBuilder()
+                .WithHeaders(headerCols);
 
             foreach (var e in enrollments)
             {
@@ -497,31 +478,31 @@ namespace SIMS.Services.Implementations
                     .GroupBy(r => r.SessionNumber)
                     .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.RecordedAt).First().Status);
 
-                var rowCols = new List<string>
+                var rowCols = new List<string?>
                 {
-                    CsvExportHelper.EscapeCsvField(e.Student.StudentCode),
-                    CsvExportHelper.EscapeCsvField(e.Student.FullName),
-                    CsvExportHelper.EscapeCsvField(e.Student.Email),
+                    e.Student.StudentCode,
+                    e.Student.FullName,
+                    e.Student.Email,
                     cTotal > 0 ? cRate.ToString("0.0", CultureInfo.InvariantCulture) : "N/A",
                     e.AttendanceScore.HasValue ? e.AttendanceScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     cPresent.ToString(CultureInfo.InvariantCulture),
                     cLate.ToString(CultureInfo.InvariantCulture),
                     cExcused.ToString(CultureInfo.InvariantCulture),
                     cAbsent.ToString(CultureInfo.InvariantCulture),
-                    CsvExportHelper.EscapeCsvField(eligibility)
+                    eligibility
                 };
 
                 foreach (var sNum in sessionNumbers)
                 {
-                    rowCols.Add(CsvExportHelper.EscapeCsvField(bySession.TryGetValue(sNum, out var st) ? st : "-"));
+                    rowCols.Add(bySession.TryGetValue(sNum, out var st) ? st : "-");
                 }
 
-                sb.AppendLine(string.Join(",", rowCols));
+                builder.AddRow(rowCols);
             }
 
-            var content = CsvExportHelper.ToUtf8CsvBytes(sb.ToString());
+            var content = builder.BuildBytes();
 
-            var safeCourseCode = string.Concat(course.CourseCode.Where(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_'));
+            var safeCourseCode = CsvExportHelper.SanitizeFileNameSegment(course.CourseCode, "Course");
             var fileName = $"SIMS_Attendance_{safeCourseCode}_{DateTime.UtcNow:yyyyMMdd}.csv";
 
             return (content, fileName);

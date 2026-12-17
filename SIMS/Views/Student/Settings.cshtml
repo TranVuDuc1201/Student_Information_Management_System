@@ -134,6 +134,7 @@
             {
                 <div class="alert alert-dismissible fade show rounded-4 d-flex align-items-center gap-3 shadow-sm mb-4"
                      role="alert"
+                     data-auto-dismiss
                      style="background: var(--sims-success-subtle); color: var(--sims-success-text); border: 1px solid rgba(16, 185, 129, 0.3);">
                     <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
                     <div class="fw-medium">@successMsg</div>
@@ -627,13 +628,13 @@
                                         string dotColor = log.Severity switch
                                         {
                                             "Warning" => "var(--sims-warning)",
-                                            "Danger" or "Error" => "var(--sims-danger)",
+                                            "Critical" or "Danger" or "Error" => "var(--sims-danger)",
                                             _ => "var(--sims-primary)"
                                         };
                                         string sevBadge = log.Severity switch
                                         {
                                             "Warning" => "badge-soft-warning",
-                                            "Danger" or "Error" => "badge-soft-danger",
+                                            "Critical" or "Danger" or "Error" => "badge-soft-danger",
                                             _ => "badge-soft-info"
                                         };
 

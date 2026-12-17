@@ -58,6 +58,7 @@ namespace SIMS.Models.ViewModels
         public int TodayClassesCount { get; set; }
         public int TotalWeeklySessions { get; set; }
         public double TotalWeeklyHours { get; set; }
+        public DayOfWeek CurrentDayOfWeek { get; set; } = DateTime.Now.DayOfWeek;
         public string CurrentDayName { get; set; } = DateTime.Now.DayOfWeek.ToString();
 
         public bool HasScheduleConflicts { get; set; }

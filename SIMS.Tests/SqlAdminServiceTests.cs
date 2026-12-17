@@ -185,7 +185,7 @@ namespace SIMS.Tests
                 Email = "weak@fpt.edu.vn",
                 Program = "Software Engineering",
                 Password = "123"
-            });
+            }, "Lead Admin (lead@fpt.edu.vn)");
             Assert.False(weakResult.Success);
 
             var validResult = await service.CreateStudentAsync(new CreateStudentInputModel
@@ -195,11 +195,14 @@ namespace SIMS.Tests
                 Email = "zerogpa@fpt.edu.vn",
                 Program = "Software Engineering",
                 Password = "ValidPass1"
-            });
+            }, "Lead Admin (lead@fpt.edu.vn)");
             Assert.True(validResult.Success);
 
             var student = await context.Students.AsNoTracking().SingleAsync(s => s.StudentCode == "BH60998");
             Assert.Equal(0.00, student.Gpa);
+
+            var audit = await context.AuditLogs.AsNoTracking().SingleAsync();
+            Assert.Equal("Lead Admin (lead@fpt.edu.vn)", audit.PerformedBy);
         }
 
         [Fact]
@@ -214,10 +217,42 @@ namespace SIMS.Tests
                 Email = "not-an-email",
                 Department = "CS",
                 Password = "ValidPass1"
-            });
+            }, "Lead Admin (lead@fpt.edu.vn)");
 
             Assert.False(result.Success);
             Assert.Contains("email", result.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task DeleteStudentAsync_SoftArchivesStudentPreservingAcademicHistoryAndLogsRealAdminActor()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var student = TestDbContextFactory.CreateStudent("BH60555", "Archive Target", "archive@fpt.edu.vn", status: "Active", gpa: 3.75);
+            var course = TestDbContextFactory.CreateCourse("ARC101", "Archive History Course", credits: 4);
+            var enrollment = TestDbContextFactory.CreateEnrollment(student.Id, course.CourseId, status: "Submitted", totalScore: 91.0, letterGrade: "A+");
+            var attendance = TestDbContextFactory.CreateAttendanceRecord(enrollment.EnrollmentId, sessionNumber: 1, status: "Present");
+
+            context.Students.Add(student);
+            context.Courses.Add(course);
+            context.Enrollments.Add(enrollment);
+            context.AttendanceRecords.Add(attendance);
+            await context.SaveChangesAsync();
+
+            var service = new SqlAdminService(context);
+            var archived = await service.DeleteStudentAsync(student.Id, "Duc Tran (adminduc000@gmail.com)");
+
+            Assert.True(archived);
+
+            var reloaded = await context.Students.AsNoTracking().SingleAsync(s => s.Id == student.Id);
+            Assert.Equal("Archived", reloaded.Status);
+            Assert.True(await context.Enrollments.AnyAsync(e => e.EnrollmentId == enrollment.EnrollmentId));
+            Assert.True(await context.AttendanceRecords.AnyAsync(a => a.Id == attendance.Id));
+
+            var audit = await context.AuditLogs.AsNoTracking().SingleAsync();
+            Assert.Equal("Student Record Archived", audit.Action);
+            Assert.Equal("Duc Tran (adminduc000@gmail.com)", audit.PerformedBy);
+            Assert.NotEqual("System Administrator", audit.PerformedBy);
+            Assert.Equal("Warning", audit.Severity);
         }
 
         [Fact]

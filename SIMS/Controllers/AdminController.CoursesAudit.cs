@@ -26,8 +26,11 @@ namespace SIMS.Controllers
                     nameof(Dashboard), null, "courseAssignments");
             }
 
-            var performedBy = User.Identity?.Name
-                ?? "System Administrator";
+            var performedBy = GetAuthenticatedAdminActor();
+            if (string.IsNullOrWhiteSpace(performedBy))
+            {
+                return Challenge();
+            }
 
             var (success, message) =
                 await _adminService.CreateCourseAsync(
@@ -61,8 +64,11 @@ namespace SIMS.Controllers
                     nameof(Dashboard), null, "courseAssignments");
             }
 
-            var performedBy = User.Identity?.Name
-                ?? "System Administrator";
+            var performedBy = GetAuthenticatedAdminActor();
+            if (string.IsNullOrWhiteSpace(performedBy))
+            {
+                return Challenge();
+            }
 
             var (success, message) =
                 await _adminService.UpdateCourseAsync(

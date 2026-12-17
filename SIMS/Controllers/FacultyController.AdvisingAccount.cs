@@ -32,8 +32,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -68,7 +67,7 @@ namespace SIMS.Controllers
                 TempData["ErrorMessage"] = message;
             }
 
-            return RedirectToAction(nameof(Advising), new { status = input.ReturnStatusFilter });
+            return RedirectToAction(nameof(Advising), new { status = input?.ReturnStatusFilter });
         }
 
         [HttpPost]
@@ -97,7 +96,7 @@ namespace SIMS.Controllers
                 TempData["ErrorMessage"] = message;
             }
 
-            return RedirectToAction(nameof(Advising), new { status = input.ReturnStatusFilter });
+            return RedirectToAction(nameof(Advising), new { status = input?.ReturnStatusFilter });
         }
 
         [HttpGet]
@@ -116,8 +115,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -137,8 +135,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
 
@@ -170,12 +167,16 @@ namespace SIMS.Controllers
                 var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
 
+                var persistentIdentifier = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? updatedEmail;
+                var currentSecurityStamp = User.FindFirstValue(AuthCookieHelper.SecurityStampClaimType);
                 await AuthCookieHelper.SignInAsync(
                     HttpContext,
-                    updatedEmail,
+                    persistentIdentifier,
                     updatedFacultyName,
                     "Faculty",
-                    isPersistent);
+                    isPersistent,
+                    updatedEmail,
+                    currentSecurityStamp);
 
                 TempData["SuccessMessage"] = message;
             }
@@ -209,9 +210,24 @@ namespace SIMS.Controllers
                 return RedirectToAction(nameof(Settings), new { tab = "security" });
             }
 
-            var (success, message) = await _facultyService.ChangeFacultyPasswordAsync(facultyEmail, input);
+            var (success, message, newSecurityStamp) = await _facultyService.ChangeFacultyPasswordAsync(facultyEmail, input);
             if (success)
             {
+                if (!string.IsNullOrWhiteSpace(newSecurityStamp))
+                {
+                    var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
+
+                    await AuthCookieHelper.SignInAsync(
+                        HttpContext,
+                        facultyEmail,
+                        User.Identity?.Name ?? facultyEmail,
+                        "Faculty",
+                        isPersistent,
+                        User.FindFirstValue(ClaimTypes.Email),
+                        newSecurityStamp);
+                }
+
                 TempData["SuccessMessage"] = message;
             }
             else
@@ -238,8 +254,7 @@ namespace SIMS.Controllers
             }
             catch (KeyNotFoundException)
             {
-                TempData["ErrorMessage"] = "Faculty profile could not be found in the system.";
-                return RedirectToAction("Logout", "Auth");
+                return await SignOutMissingFacultyAsync();
             }
         }
     }

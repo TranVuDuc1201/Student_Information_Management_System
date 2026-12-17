@@ -18,6 +18,9 @@ namespace SIMS.Models.Entities
         [Required]
         public string PasswordHash { get; set; } = string.Empty;
 
+        [Required, MaxLength(64)]
+        public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+
         [MaxLength(100)]
         public string Department { get; set; } = string.Empty;
 

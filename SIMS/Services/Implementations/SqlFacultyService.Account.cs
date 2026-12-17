@@ -25,12 +25,23 @@ namespace SIMS.Services.Implementations
                 throw new KeyNotFoundException("Authenticated faculty identity is missing.");
             }
 
-            var normalized = facultyEmail.Trim().ToLowerInvariant();
-            var faculty = await _context.Faculties
+            var trimmed = facultyEmail.Trim();
+            IQueryable<Faculty> facultyQuery = _context.Faculties
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Include(f => f.AssignedCourses)
-                    .ThenInclude(c => c.Enrollments)
-                .FirstOrDefaultAsync(f => f.Email.ToLower() == normalized || f.FacultyName.ToLower() == normalized);
+                    .ThenInclude(c => c.Enrollments);
+
+            Faculty? faculty;
+            if (Guid.TryParse(trimmed, out var facultyId))
+            {
+                faculty = await facultyQuery.FirstOrDefaultAsync(f => f.FacultyId == facultyId);
+            }
+            else
+            {
+                var normalized = trimmed.ToLowerInvariant();
+                faculty = await facultyQuery.FirstOrDefaultAsync(f => f.Email.ToLower() == normalized);
+            }
 
             if (faculty == null)
             {
@@ -59,13 +70,20 @@ namespace SIMS.Services.Implementations
                 .AsNoTracking()
                 .CountAsync(t => t.TargetFacultyId == faculty.FacultyId && t.Status == "Resolved");
 
-            var facultyNameRef = faculty.FacultyName;
-            var facultyEmailRef = faculty.Email;
+            var facultyIdRef = faculty.FacultyId;
+            var facultyNameLower = faculty.FacultyName.ToLowerInvariant();
+            var facultyEmailLower = faculty.Email.ToLowerInvariant();
+            var exactTargetEmail = $"faculty: {facultyEmailLower}";
 
             var recentLogs = await _context.AuditLogs
                 .AsNoTracking()
-                .Where(a => a.Role == "Faculty" &&
-                            (a.PerformedBy == facultyNameRef || a.TargetEntity.Contains(facultyEmailRef)))
+                .Where(a =>
+                    a.ActorUserId == facultyIdRef ||
+                    a.TargetUserId == facultyIdRef ||
+                    (a.ActorUserId == null && a.TargetUserId == null && a.Role == "Faculty" &&
+                     (a.PerformedBy.ToLower() == facultyNameLower ||
+                      a.PerformedBy.ToLower() == facultyEmailLower ||
+                      a.TargetEntity.ToLower() == exactTargetEmail)))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(15)
                 .Select(a => new FacultyActivityItemViewModel
@@ -151,29 +169,26 @@ namespace SIMS.Services.Implementations
             faculty.FacultyName = newName;
             faculty.Email = newEmail;
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Faculty Profile Updated",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Faculty: {faculty.Email}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Faculty Profile Updated",
+                faculty.FacultyName,
+                "Faculty",
+                $"Faculty: {faculty.Email}",
+                actorUserId: faculty.FacultyId,
+                targetUserId: faculty.FacultyId));
 
             await _context.SaveChangesAsync();
 
             return (true, "Your faculty profile and institutional email have been updated.", faculty.Email, faculty.FacultyName);
         }
 
-        public async Task<(bool Success, string Message)> ChangeFacultyPasswordAsync(
+        public async Task<(bool Success, string Message, string? NewSecurityStamp)> ChangeFacultyPasswordAsync(
             string facultyEmail,
             ChangeFacultyPasswordInputModel input)
         {
             if (input == null || string.IsNullOrWhiteSpace(input.CurrentPassword) || string.IsNullOrWhiteSpace(input.NewPassword))
             {
-                return (false, "Please provide your current and new passwords.");
+                return (false, "Please provide your current and new passwords.", null);
             }
 
             Faculty faculty;
@@ -183,41 +198,39 @@ namespace SIMS.Services.Implementations
             }
             catch (KeyNotFoundException)
             {
-                return (false, "Authenticated faculty profile could not be verified.");
+                return (false, "Authenticated faculty profile could not be verified.", null);
             }
 
             if (!PasswordPolicyHelper.Verify(input.CurrentPassword, faculty.PasswordHash))
             {
-                return (false, "Your current password is incorrect.");
+                return (false, "Your current password is incorrect.", null);
             }
 
             if (string.Equals(input.CurrentPassword, input.NewPassword, StringComparison.Ordinal))
             {
-                return (false, "New password must be different from your current password.");
+                return (false, "New password must be different from your current password.", null);
             }
 
             var (isValidPassword, passwordError) = PasswordPolicyHelper.Validate(input.NewPassword);
             if (!isValidPassword)
             {
-                return (false, passwordError);
+                return (false, passwordError, null);
             }
 
             faculty.PasswordHash = PasswordPolicyHelper.Hash(input.NewPassword);
+            faculty.SecurityStamp = Guid.NewGuid().ToString("N");
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Faculty Password Changed",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Faculty: {faculty.Email}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Warning"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
+                "Faculty Password Changed",
+                faculty.FacultyName,
+                "Faculty",
+                $"Faculty: {faculty.Email}",
+                actorUserId: faculty.FacultyId,
+                targetUserId: faculty.FacultyId));
 
             await _context.SaveChangesAsync();
 
-            return (true, "Your password has been updated securely using BCrypt work-factor 11.");
+            return (true, "Your password has been updated securely using BCrypt work-factor 11.", faculty.SecurityStamp);
         }
 
         public async Task<(byte[] Content, string FileName)> ExportFacultyAccountDataJsonAsync(string facultyEmail)

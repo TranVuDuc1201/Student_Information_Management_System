@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SIMS.Services.Helpers
 {
@@ -81,6 +81,19 @@ namespace SIMS.Services.Helpers
             }
 
             return "F";
+        }
+
+        public static string GetAcademicStanding(double gpa, int gradedCoursesCount)
+        {
+            if (gradedCoursesCount <= 0 && gpa <= 0.0)
+            {
+                return "New Student";
+            }
+
+            if (gpa >= 3.6) return "Distinction / First Class Honors";
+            if (gpa >= 3.2) return "Dean's List / High Honors";
+            if (gpa >= 2.5) return "Good Standing";
+            return "Academic Warning";
         }
     }
 }

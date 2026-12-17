@@ -3,9 +3,12 @@ using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SIMS.Models.ViewModels;
+using SIMS.Services.Helpers;
 
 namespace SIMS.Controllers
 {
@@ -69,6 +72,21 @@ namespace SIMS.Controllers
 
             if (result.Success)
             {
+                if (!string.IsNullOrWhiteSpace(result.NewSecurityStamp))
+                {
+                    var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
+
+                    await AuthCookieHelper.SignInAsync(
+                        HttpContext,
+                        adminEmail,
+                        User.Identity?.Name ?? adminEmail,
+                        "SystemAdmin",
+                        isPersistent,
+                        User.FindFirstValue(ClaimTypes.Email),
+                        result.NewSecurityStamp);
+                }
+
                 TempData["SuccessMessage"] = result.Message;
             }
             else

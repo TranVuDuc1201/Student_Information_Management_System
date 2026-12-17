@@ -1,5 +1,6 @@
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using SIMS.Models.Entities;
@@ -55,6 +56,7 @@ namespace SIMS.Services.Implementations
 
             var courseCode = input.CourseCode.Trim().ToUpperInvariant();
             var courseName = input.CourseName.Trim();
+            var semester = string.IsNullOrWhiteSpace(input.Semester) ? "Semester 1" : input.Semester.Trim();
             var scheduleTime = input.ScheduleTime.Trim();
             var room = input.Room.Trim();
 
@@ -64,6 +66,7 @@ namespace SIMS.Services.Implementations
             }
 
             if (courseName.Length > 200 ||
+                semester.Length > 50 ||
                 scheduleTime.Length > 100 ||
                 room.Length > 100)
             {
@@ -125,8 +128,11 @@ namespace SIMS.Services.Implementations
                 course = existingCourse;
             }
 
+            bool creditsChanged = !isNew && course.Credits != input.Credits;
+
             course.CourseCode = courseCode;
             course.CourseName = courseName;
+            course.Semester = semester;
             course.Credits = input.Credits;
             course.ScheduleTime = scheduleTime;
             course.Room = room;
@@ -136,13 +142,31 @@ namespace SIMS.Services.Implementations
             {
                 await _context.Courses.AddAsync(course);
             }
+            else if (creditsChanged)
+            {
+                // Recalculate GPA and SemesterGpaHistories for all students with Submitted enrollments in this course
+                var affectedStudentIds = await _context.Enrollments
+                    .AsNoTracking()
+                    .Where(e => e.CourseId == course.CourseId
+                        && e.Status == "Submitted"
+                        && e.TotalScore != null)
+                    .Select(e => e.StudentId)
+                    .Distinct()
+                    .ToListAsync();
+
+                if (affectedStudentIds.Count > 0)
+                {
+                    await GpaRecalculationHelper.RecalculateStudentGpaAndHistoryAsync(_context, affectedStudentIds);
+                }
+            }
 
             // Record administrative activity
             await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
                 isNew ? "New Course Created" : "Course Updated",
                 string.IsNullOrWhiteSpace(performedBy) ? "System Administrator" : performedBy,
                 "Admin",
-                $"Course: {course.CourseCode}"));
+                $"Course: {course.CourseCode}",
+                targetUserId: course.FacultyId));
             await _context.SaveChangesAsync();
 
             return (true, isNew

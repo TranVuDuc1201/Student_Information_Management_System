@@ -17,7 +17,6 @@ namespace SIMS.Services.Implementations
     public partial class SqlStudentService : IStudentService
     {
         private const int MaxAllowedTermCredits = 24;
-        private const int DefaultCourseCapacity = 40;
         private const string DefaultAvatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80";
 
         private readonly SimsDbContext _context;
@@ -34,18 +33,15 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            // Query real student from database by Email or StudentCode
-            var student = await _context.Students
-                .AsNoTracking()
+            // Query real student from database by immutable Guid PK (or Email/StudentCode fallback)
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
                 .AsSplitQuery()
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.Course)
                         .ThenInclude(c => c.Faculty)
                 .Include(s => s.GpaHistories)
                 .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(10))
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -64,17 +60,16 @@ namespace SIMS.Services.Implementations
                     var course = enrollment.Course;
                     if (course == null) continue;
 
-                    // Calculate syllabus / assessment completion progress
-                    int progress = 0;
-                    if (enrollment.AttendanceScore.HasValue) progress += 20;
-                    if (enrollment.AssignmentScore.HasValue) progress += 25;
-                    if (enrollment.MidtermScore.HasValue) progress += 25;
-                    if (enrollment.FinalScore.HasValue) progress += 30;
-                    if (progress == 0) progress = 50; // Ongoing semester baseline
+                    bool isSubmitted = string.Equals(enrollment.Status, "Submitted", StringComparison.OrdinalIgnoreCase);
 
-                    var currentGrade = !string.IsNullOrWhiteSpace(enrollment.LetterGrade)
-                        ? enrollment.LetterGrade
-                        : (enrollment.TotalScore.HasValue ? enrollment.TotalScore.Value.ToString("0.0") : "In Progress");
+                    // Only expose finalized assessment progress and grades to students (mask unpublished Drafts)
+                    int progress = isSubmitted ? CalculateCourseProgress(enrollment) : 50;
+
+                    var currentGrade = isSubmitted
+                        ? (!string.IsNullOrWhiteSpace(enrollment.LetterGrade)
+                            ? enrollment.LetterGrade
+                            : (enrollment.TotalScore.HasValue ? enrollment.TotalScore.Value.ToString("0.0") : "In Progress"))
+                        : "In Progress";
 
                     enrolledCourses.Add(new CourseEnrollmentCardViewModel
                     {
@@ -137,16 +132,10 @@ namespace SIMS.Services.Implementations
                 });
             }
 
-            // Determine academic standing based on GPA
-            string academicStanding;
-            if (student.Gpa >= 3.6)
-                academicStanding = "Distinction / First Class Honors";
-            else if (student.Gpa >= 3.2)
-                academicStanding = "Dean's List / High Honors";
-            else if (student.Gpa >= 2.5)
-                academicStanding = "Good Standing";
-            else
-                academicStanding = "Academic Warning";
+            // Determine academic standing via shared GradingHelper (0 graded courses & 0 GPA -> "New Student")
+            int submittedGradesCount = student.Enrollments?.Count(e =>
+                string.Equals(e.Status, "Submitted", StringComparison.OrdinalIgnoreCase) && e.TotalScore.HasValue) ?? 0;
+            string academicStanding = GradingHelper.GetAcademicStanding(student.Gpa, submittedGradesCount);
 
             var currentYear = DateTime.UtcNow.Year;
 
@@ -171,6 +160,22 @@ namespace SIMS.Services.Implementations
         }
 
 
+        private IQueryable<Student> BuildStudentLookupQuery(string userIdentifier, bool asNoTracking)
+        {
+            var trimmed = userIdentifier.Trim();
+            IQueryable<Student> query = asNoTracking ? _context.Students.AsNoTracking() : _context.Students.AsQueryable();
+
+            if (Guid.TryParse(trimmed, out var studentId))
+            {
+                return query.Where(s => s.Id == studentId);
+            }
+
+            var normalized = trimmed.ToLowerInvariant();
+            return normalized.Contains('@', StringComparison.Ordinal)
+                ? query.Where(s => s.Email.ToLower() == normalized)
+                : query.Where(s => s.StudentCode.ToLower() == normalized);
+        }
+
         private static string EscapeIcsText(string? value)
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
@@ -179,23 +184,8 @@ namespace SIMS.Services.Implementations
                 .Replace(";", "\\;")
                 .Replace(",", "\\,")
                 .Replace("\r\n", "\\n")
+                .Replace("\r", "\\n")
                 .Replace("\n", "\\n");
-        }
-
-        private static string EscapeIcsTextPreserveNewlines(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return string.Empty;
-            return value
-                .Replace(";", "\\;")
-                .Replace(",", "\\,");
-        }
-
-        private static string GetAcademicStanding(double gpa)
-        {
-            if (gpa >= 3.6) return "Distinction / First Class Honors";
-            if (gpa >= 3.2) return "Dean's List / High Honors";
-            if (gpa >= 2.5) return "Good Standing";
-            return "Academic Warning";
         }
 
         private static int CalculateCourseProgress(Enrollment enrollment)

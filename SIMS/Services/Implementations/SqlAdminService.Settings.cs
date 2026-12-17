@@ -22,9 +22,19 @@ namespace SIMS.Services.Implementations
                 return null;
             }
 
-            return await _context.SystemAdmins
-                .AsNoTracking()
-                .Where(a => a.Email == adminEmail)
+            var trimmed = adminEmail.Trim();
+            IQueryable<SystemAdmin> query = _context.SystemAdmins.AsNoTracking();
+            if (Guid.TryParse(trimmed, out var adminId))
+            {
+                query = query.Where(a => a.Id == adminId);
+            }
+            else
+            {
+                var normalized = trimmed.ToLowerInvariant();
+                query = query.Where(a => a.Email.ToLower() == normalized);
+            }
+
+            return await query
                 .Select(a => new AdminSettingsViewModel
                 {
                     AdminName = a.FullName,
@@ -34,7 +44,7 @@ namespace SIMS.Services.Implementations
         }
 
         // Change the authenticated administrator's password
-        public async Task<(bool Success, string Message)>
+        public async Task<(bool Success, string Message, string? NewSecurityStamp)>
             ChangeAdminPasswordAsync(
                 string adminEmail,
                 ChangeAdminPasswordInputModel input)
@@ -47,24 +57,36 @@ namespace SIMS.Services.Implementations
                 string.IsNullOrWhiteSpace(input.ConfirmPassword))
             {
                 return (false,
-                    "Please complete all password fields.");
+                    "Please complete all password fields.",
+                    null);
             }
 
-            // Find authenticated administrator
-            var admin = await _context.SystemAdmins
-                .FirstOrDefaultAsync(a => a.Email == adminEmail);
+            // Find authenticated administrator (by immutable Guid PK or normalized Email)
+            var trimmed = adminEmail.Trim();
+            SystemAdmin? admin;
+            if (Guid.TryParse(trimmed, out var adminId))
+            {
+                admin = await _context.SystemAdmins.FirstOrDefaultAsync(a => a.Id == adminId);
+            }
+            else
+            {
+                var normalized = trimmed.ToLowerInvariant();
+                admin = await _context.SystemAdmins.FirstOrDefaultAsync(a => a.Email.ToLower() == normalized);
+            }
 
             if (admin == null)
             {
                 return (false,
-                    "Authenticated administrator could not be verified.");
+                    "Authenticated administrator could not be verified.",
+                    null);
             }
 
             // Verify current password
             if (!PasswordPolicyHelper.Verify(input.CurrentPassword, admin.PasswordHash))
             {
                 return (false,
-                    "Your current password is incorrect.");
+                    "Your current password is incorrect.",
+                    null);
             }
 
             // Validate password confirmation
@@ -74,7 +96,8 @@ namespace SIMS.Services.Implementations
                 StringComparison.Ordinal))
             {
                 return (false,
-                    "New passwords do not match.");
+                    "New passwords do not match.",
+                    null);
             }
 
             // Prevent reuse of the current password
@@ -84,30 +107,35 @@ namespace SIMS.Services.Implementations
                 StringComparison.Ordinal))
             {
                 return (false,
-                    "New password must be different from your current password.");
+                    "New password must be different from your current password.",
+                    null);
             }
 
             var (isValidPassword, passwordError) = PasswordPolicyHelper.Validate(input.NewPassword);
             if (!isValidPassword)
             {
-                return (false, passwordError);
+                return (false, passwordError, null);
             }
 
-            // Hash new password using BCrypt work-factor 11
+            // Hash new password using BCrypt work-factor 11 and rotate SecurityStamp to revoke other sessions
             admin.PasswordHash = PasswordPolicyHelper.Hash(input.NewPassword);
+            admin.SecurityStamp = Guid.NewGuid().ToString("N");
 
             // Record security audit log
             await _context.AuditLogs.AddAsync(AuditLogFactory.CreateWarning(
                 "Admin Password Changed",
                 admin.FullName,
                 "Admin",
-                $"Admin: {admin.Email}"));
+                $"Admin: {admin.Email}",
+                actorUserId: admin.Id,
+                targetUserId: admin.Id));
 
             // Save password and audit log
             await _context.SaveChangesAsync();
 
             return (true,
-                "Your password has been updated securely using BCrypt work-factor 11.");
+                "Your password has been updated securely using BCrypt work-factor 11.",
+                admin.SecurityStamp);
         }
     }
 }

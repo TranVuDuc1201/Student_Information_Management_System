@@ -55,6 +55,16 @@
                         </div>
 
                         <div class="col-12">
+                            <label for="createCourseSemester" class="form-label fw-semibold">Curriculum Semester</label>
+                            <select id="createCourseSemester" name="Semester" class="form-select form-control-modern" required>
+                                @foreach (var sem in SIMS.Models.Entities.Course.DefaultSemesters)
+                                {
+                                    <option value="@sem">@sem</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12">
                             <label for="createCourseScheduleTime" class="form-label fw-semibold">Schedule Time</label>
                             <input type="text"
                                    id="createCourseScheduleTime"
@@ -152,6 +162,16 @@
                                    maxlength="200"
                                    placeholder="Advanced Programming"
                                    required />
+                        </div>
+
+                        <div class="col-12">
+                            <label for="editCourseSemester" class="form-label fw-semibold">Curriculum Semester</label>
+                            <select id="editCourseSemester" name="Semester" class="form-select form-control-modern" required>
+                                @foreach (var sem in SIMS.Models.Entities.Course.DefaultSemesters)
+                                {
+                                    <option value="@sem">@sem</option>
+                                }
+                            </select>
                         </div>
 
                         <div class="col-12">

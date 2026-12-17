@@ -65,12 +65,17 @@ namespace SIMS.Controllers
                 var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
 
+                var canonicalIdentifier = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? updatedEmail;
+                var currentSecurityStamp = User.FindFirstValue(AuthCookieHelper.SecurityStampClaimType);
+
                 await AuthCookieHelper.SignInAsync(
                     HttpContext,
-                    updatedEmail,
+                    canonicalIdentifier,
                     updatedFullName,
                     "Student",
-                    isPersistent);
+                    isPersistent,
+                    updatedEmail,
+                    currentSecurityStamp);
 
                 TempData["SuccessMessage"] = message;
             }
@@ -104,9 +109,24 @@ namespace SIMS.Controllers
                 return RedirectToAction(nameof(Settings), new { tab = "security" });
             }
 
-            var (success, message) = await _studentService.ChangeStudentPasswordAsync(userIdentifier, input);
+            var (success, message, newSecurityStamp) = await _studentService.ChangeStudentPasswordAsync(userIdentifier, input);
             if (success)
             {
+                if (!string.IsNullOrWhiteSpace(newSecurityStamp))
+                {
+                    var currentAuth = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    bool isPersistent = currentAuth.Properties?.IsPersistent ?? false;
+
+                    await AuthCookieHelper.SignInAsync(
+                        HttpContext,
+                        userIdentifier,
+                        User.Identity?.Name ?? userIdentifier,
+                        "Student",
+                        isPersistent,
+                        User.FindFirstValue(ClaimTypes.Email),
+                        newSecurityStamp);
+                }
+
                 TempData["SuccessMessage"] = message;
             }
             else

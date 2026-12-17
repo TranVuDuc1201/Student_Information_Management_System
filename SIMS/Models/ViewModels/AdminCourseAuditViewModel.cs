@@ -16,6 +16,10 @@ namespace SIMS.Models.ViewModels
         [StringLength(200, ErrorMessage = "Course name must not exceed 200 characters.")]
         public string CourseName { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Semester is required.")]
+        [StringLength(50, ErrorMessage = "Semester must not exceed 50 characters.")]
+        public string Semester { get; set; } = "Semester 1";
+
         [Range(1, 6, ErrorMessage = "Credits must be between 1 and 6.")]
         public int Credits { get; set; } = 3;
 

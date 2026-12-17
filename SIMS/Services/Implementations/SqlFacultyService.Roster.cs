@@ -25,10 +25,25 @@ namespace SIMS.Services.Implementations
             string? searchQuery = null)
         {
             var faculty = await ResolveFacultyAsync(facultyEmail, asNoTracking: true);
+            return await BuildStudentRosterViewModelAsync(
+                faculty,
+                courseId,
+                standingFilter,
+                searchQuery,
+                includePendingAdvisingCount: true);
+        }
 
+        private async Task<FacultyRosterViewModel> BuildStudentRosterViewModelAsync(
+            Faculty faculty,
+            Guid? courseId,
+            string? standingFilter,
+            string? searchQuery,
+            bool includePendingAdvisingCount)
+        {
             // Load ONLY courses owned by this authenticated faculty member
             var ownedCourses = await _context.Courses
                 .AsNoTracking()
+                .AsSplitQuery()
                 .Where(c => c.FacultyId == faculty.FacultyId)
                 .Include(c => c.Enrollments)
                     .ThenInclude(e => e.Student)
@@ -37,10 +52,12 @@ namespace SIMS.Services.Implementations
                 .OrderBy(c => c.CourseCode)
                 .ToListAsync();
 
-            var pendingAdvisingCount = await _context.SupportTickets
-                .AsNoTracking()
-                .CountAsync(t => t.TargetFacultyId == faculty.FacultyId &&
-                                 (t.Status == "Open" || t.Status == "In Review"));
+            var pendingAdvisingCount = includePendingAdvisingCount
+                ? await _context.SupportTickets
+                    .AsNoTracking()
+                    .CountAsync(t => t.TargetFacultyId == faculty.FacultyId &&
+                                     (t.Status == "Open" || t.Status == "In Review"))
+                : 0;
 
             var courseOptions = ownedCourses.Select(c => new FacultyCourseOptionViewModel
             {
@@ -158,7 +175,7 @@ namespace SIMS.Services.Implementations
 
             var entriesWithAttendance = scopedEntries.Where(r => r.RecordedSessionsCount > 0).ToList();
             double? avgAttendance = entriesWithAttendance.Any()
-                ? Math.Round(entriesWithAttendance.Average(r => r.AttendanceRate), 1)
+                ? Math.Round(entriesWithAttendance.Average(r => r.AttendanceRate), 1, MidpointRounding.AwayFromZero)
                 : null;
 
             int allCount = scopedEntries.Count;
@@ -269,30 +286,22 @@ namespace SIMS.Services.Implementations
                 return (false, "Access denied. You can only message students enrolled in your assigned courses.");
             }
 
-            var notifTitle = Truncate($"[{enrollment.Course.CourseCode}] {input.Title.Trim()}", 150);
-            var notifMessage = Truncate($"{input.Message.Trim()} — {faculty.FacultyName}", 500);
+            var notifTitle = $"[{enrollment.Course.CourseCode}] {input.Title.Trim()}";
+            var notifMessage = $"{input.Message.Trim()} — {faculty.FacultyName}";
 
-            await _context.Notifications.AddAsync(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = enrollment.StudentId,
-                Category = normalizedCategory,
-                Title = notifTitle,
-                Message = notifMessage,
-                IsUnread = true,
-                Timestamp = DateTime.UtcNow
-            });
+            await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                enrollment.StudentId,
+                normalizedCategory,
+                notifTitle,
+                notifMessage));
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Faculty Direct Message Sent",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Student: {enrollment.Student.StudentCode} ({enrollment.Course.CourseCode})",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                "Faculty Direct Message Sent",
+                faculty.FacultyName,
+                "Faculty",
+                $"Student: {enrollment.Student.StudentCode} ({enrollment.Course.CourseCode})",
+                actorUserId: faculty.FacultyId,
+                targetUserId: enrollment.StudentId));
 
             await _context.SaveChangesAsync();
 
@@ -315,10 +324,18 @@ namespace SIMS.Services.Implementations
                 }
             }
 
-            var roster = await GetStudentRosterAsync(facultyEmail, courseId, standingFilter: "All", searchQuery: null);
+            var roster = await BuildStudentRosterViewModelAsync(
+                faculty,
+                courseId,
+                standingFilter: "All",
+                searchQuery: null,
+                includePendingAdvisingCount: false);
 
-            var sb = new StringBuilder();
-            sb.AppendLine("Student Code,Full Name,Email,Program,Course Code,Cumulative GPA,Attendance Rate (%),Present,Late,Excused,Absent,Course Score (/100),Letter Grade,Grade Status,Standing");
+            var builder = new CsvDocumentBuilder()
+                .WithHeaders(
+                    "Student Code", "Full Name", "Email", "Program", "Course Code",
+                    "Cumulative GPA", "Attendance Rate (%)", "Present", "Late", "Excused", "Absent",
+                    "Course Score (/100)", "Letter Grade", "Grade Status", "Standing");
 
             foreach (var r in roster.RosterEntries)
             {
@@ -326,12 +343,12 @@ namespace SIMS.Services.Implementations
                     ? $"At Risk ({r.RiskReason})"
                     : "Good Standing";
 
-                sb.AppendLine(string.Join(",",
-                    CsvExportHelper.EscapeCsvField(r.StudentCode),
-                    CsvExportHelper.EscapeCsvField(r.FullName),
-                    CsvExportHelper.EscapeCsvField(r.Email),
-                    CsvExportHelper.EscapeCsvField(r.Program),
-                    CsvExportHelper.EscapeCsvField(r.CourseCode),
+                builder.AddRow(
+                    r.StudentCode,
+                    r.FullName,
+                    r.Email,
+                    r.Program,
+                    r.CourseCode,
                     r.CumulativeGpa.ToString("0.00", CultureInfo.InvariantCulture),
                     r.RecordedSessionsCount > 0 ? r.AttendanceRate.ToString("0.0", CultureInfo.InvariantCulture) : "N/A",
                     r.PresentCount.ToString(CultureInfo.InvariantCulture),
@@ -339,17 +356,17 @@ namespace SIMS.Services.Implementations
                     r.ExcusedCount.ToString(CultureInfo.InvariantCulture),
                     r.AbsentCount.ToString(CultureInfo.InvariantCulture),
                     r.TotalScore.HasValue ? r.TotalScore.Value.ToString("0.##", CultureInfo.InvariantCulture) : "",
-                    CsvExportHelper.EscapeCsvField(r.LetterGrade),
-                    CsvExportHelper.EscapeCsvField(r.GradeStatus),
-                    CsvExportHelper.EscapeCsvField(standingText)));
+                    r.LetterGrade,
+                    r.GradeStatus,
+                    standingText);
             }
 
-            var content = CsvExportHelper.ToUtf8CsvBytes(sb.ToString());
+            var content = builder.BuildBytes();
 
             var scopeCode = roster.SelectedCourseId.HasValue
                 ? roster.AssignedCourses.FirstOrDefault(c => c.CourseId == roster.SelectedCourseId.Value)?.CourseCode ?? "Course"
                 : "AllCourses";
-            var safeScope = string.Concat(scopeCode.Where(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_'));
+            var safeScope = CsvExportHelper.SanitizeFileNameSegment(scopeCode, "Roster");
             var fileName = $"SIMS_Roster_{safeScope}_{DateTime.UtcNow:yyyyMMdd}.csv";
 
             return (content, fileName);

@@ -8,8 +8,6 @@ namespace SIMS.Services.Interfaces
     {
         Task<StudentDashboardViewModel> GetDashboardDataAsync(string userEmail);
         Task<StudentCoursesViewModel> GetStudentCoursesAsync(string userEmail, string? searchQuery = null);
-        Task<(bool Success, string Message)> EnrollCourseAsync(string userEmail, Guid courseId);
-        Task<(bool Success, string Message)> DropCourseAsync(string userEmail, Guid enrollmentId);
     }
 
     public interface IStudentAcademicService
@@ -26,7 +24,7 @@ namespace SIMS.Services.Interfaces
     {
         Task<StudentAccountSettingsViewModel> GetAccountSettingsAsync(string userEmail, string activeTab = "profile");
         Task<(bool Success, string Message, string? UpdatedEmail, string? UpdatedFullName)> UpdateStudentProfileAsync(string currentUserEmail, UpdateProfileInputModel input);
-        Task<(bool Success, string Message)> ChangeStudentPasswordAsync(string userEmail, ChangePasswordInputModel input);
+        Task<(bool Success, string Message, string? NewSecurityStamp)> ChangeStudentPasswordAsync(string userEmail, ChangePasswordInputModel input);
         Task<int> MarkAllNotificationsReadAsync(string userEmail);
         Task<(byte[] Content, string FileName)> ExportPersonalDataJsonAsync(string userEmail);
     }

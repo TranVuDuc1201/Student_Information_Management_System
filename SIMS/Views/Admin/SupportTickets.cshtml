@@ -1,0 +1,413 @@
+@model SIMS.Models.ViewModels.AdminSupportTicketsViewModel
+@{
+    ViewData["Title"] = "Admin Portal - General Support Desk";
+    ViewData["FluidLayout"] = true;
+    ViewData["HideNav"] = true;
+    var statuses = new[] { "All", "Open", "In Review", "Resolved", "Closed" };
+    var priorities = new[] { "All", "Urgent", "High", "Normal" };
+}
+
+<div class="d-flex min-vh-100" style="background: var(--sims-bg);">
+    @await Html.PartialAsync("_AdminSidebar", new SIMS.Models.ViewModels.AdminSidebarViewModel
+    {
+        ActiveMenu = "SupportTickets",
+        AdminName = Model.AdminName,
+        TotalStudents = Model.TotalStudents,
+        TotalFaculty = Model.TotalFaculty,
+        ActiveCourses = Model.ActiveCourses,
+        TotalEnrollments = Model.TotalEnrollments,
+        OpenSupportTicketsCount = Model.PendingCount
+    })
+
+    <div class="flex-grow-1 d-flex flex-column min-vh-100 overflow-hidden min-w-0" style="background: var(--sims-bg);">
+        <!-- Top Toolbar -->
+        <header class="navbar glass-nav px-3 px-lg-4 py-3 sticky-top border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
+                <button class="btn btn-light border d-lg-none flex-shrink-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileAdminSidebar" aria-controls="mobileAdminSidebar" aria-label="Open navigation menu">
+                    <i class="bi bi-list fs-5" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                </button>
+                <div class="min-w-0">
+                    <h5 class="fw-bold m-0 font-heading text-dark text-truncate">
+                        <i class="bi bi-headset me-2" style="color: var(--sims-primary);" aria-hidden="true"></i>
+                        General Support Desk
+                    </h5>
+                    <span class="small text-muted d-none d-sm-inline">Student Course Registration &amp; Administrative Requests</span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+                <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-light border btn-sm rounded-pill px-3 fw-semibold text-secondary text-nowrap" style="border-color: var(--color-orange-200) !important;">
+                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back to Dashboard
+                </a>
+                <a asp-controller="Admin"
+                   asp-action="ExportSupportTicketsCsv"
+                   asp-route-status="@Model.StatusFilter"
+                   asp-route-category="@Model.CategoryFilter"
+                   asp-route-priority="@Model.PriorityFilter"
+                   asp-route-search="@Model.SearchQuery"
+                   class="btn btn-primary-gradient btn-sm rounded-pill px-3 fw-semibold text-nowrap">
+                    <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export CSV
+                </a>
+            </div>
+        </header>
+
+        <div class="p-3 p-lg-4 overflow-auto">
+            <!-- Feedback Alerts -->
+            @if (TempData["SuccessMessage"] is string successMsg)
+            {
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-3 p-3 mb-4 shadow-sm"
+                     role="alert"
+                     data-auto-dismiss
+                     style="background: var(--sims-success-subtle); color: var(--sims-success-text); border: 1px solid rgba(16, 185, 129, 0.3) !important;">
+                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@successMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string errorMsg)
+            {
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-4 d-flex align-items-center gap-3 p-3 mb-4 shadow-sm"
+                     role="alert"
+                     data-persistent
+                     style="background: var(--sims-danger-subtle); color: var(--sims-danger-text); border: 1px solid rgba(239, 68, 68, 0.3) !important;">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="fw-medium">@errorMsg</div>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
+            <!-- KPI Strip -->
+            <section class="row g-3 mb-4" aria-label="Support Desk Metrics">
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">Total</div>
+                        <div class="fs-2 fw-extrabold font-heading text-dark">@Model.TotalCount</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">Open</div>
+                        <div class="fs-2 fw-extrabold font-heading" style="color: var(--sims-primary-text);">@Model.OpenCount</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">In Review</div>
+                        <div class="fs-2 fw-extrabold font-heading" style="color: var(--sims-info-text);">@Model.InReviewCount</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">Resolved</div>
+                        <div class="fs-2 fw-extrabold font-heading" style="color: var(--sims-success-text);">@Model.ResolvedCount</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">Closed</div>
+                        <div class="fs-2 fw-extrabold font-heading text-secondary">@Model.ClosedCount</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="glass-card p-3 h-100">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">Urgent Open</div>
+                        <div class="fs-2 fw-extrabold font-heading" style="color: var(--sims-danger-text);">@Model.UrgentActiveCount</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Filters Bar -->
+            <section class="glass-card p-3 p-md-4 mb-4">
+                <form method="get" asp-controller="Admin" asp-action="SupportTickets" class="row g-2 align-items-end">
+                    <div class="col-12 col-lg-4">
+                        <label for="supportSearchInput" class="form-label small fw-bold text-uppercase text-muted mb-1">Search</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0 rounded-start-pill ps-3" style="border-color: var(--color-orange-200);">
+                                <i class="bi bi-search text-muted" aria-hidden="true"></i>
+                            </span>
+                            <input type="search"
+                                   id="supportSearchInput"
+                                   name="search"
+                                   value="@Model.SearchQuery"
+                                   class="form-control form-control-modern border-start-0 rounded-end-pill py-2"
+                                   placeholder="Ticket code, student, subject... (Press /)" />
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <label for="statusFilterSelect" class="form-label small fw-bold text-uppercase text-muted mb-1">Status</label>
+                        <select id="statusFilterSelect" name="status" class="form-select form-control-modern rounded-pill py-2" onchange="this.form.submit()">
+                            @foreach (var st in statuses)
+                            {
+                                <option value="@st" selected="@(string.Equals(Model.StatusFilter, st, StringComparison.OrdinalIgnoreCase))">@st</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <label for="categoryFilterSelect" class="form-label small fw-bold text-uppercase text-muted mb-1">Category</label>
+                        <select id="categoryFilterSelect" name="category" class="form-select form-control-modern rounded-pill py-2" onchange="this.form.submit()">
+                            <option value="All" selected="@(Model.CategoryFilter == "All")">All Categories</option>
+                            @foreach (var cat in Model.AvailableCategories)
+                            {
+                                <option value="@cat" selected="@(string.Equals(Model.CategoryFilter, cat, StringComparison.OrdinalIgnoreCase))">@cat</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-2 col-lg-2">
+                        <label for="priorityFilterSelect" class="form-label small fw-bold text-uppercase text-muted mb-1">Priority</label>
+                        <select id="priorityFilterSelect" name="priority" class="form-select form-control-modern rounded-pill py-2" onchange="this.form.submit()">
+                            @foreach (var pr in priorities)
+                            {
+                                <option value="@pr" selected="@(string.Equals(Model.PriorityFilter, pr, StringComparison.OrdinalIgnoreCase))">@pr</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-2 col-lg-1 d-flex gap-1">
+                        <button type="submit" class="btn btn-primary-gradient rounded-pill flex-grow-1 py-2 fw-semibold">Go</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Ticket Queue -->
+            <section class="glass-card p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold font-heading text-dark mb-0">General Support Queue</h5>
+                        <small class="text-muted">Unassigned student requests routed to Academic Administration</small>
+                    </div>
+                    <span class="badge badge-soft-primary rounded-pill px-3 py-1">@Model.Tickets.Count Ticket(s)</span>
+                </div>
+
+                @if (!Model.Tickets.Any())
+                {
+                    <div class="text-center py-5 text-muted">
+                        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                             style="width: 68px; height: 68px; background: var(--color-orange-100); color: var(--sims-primary-text);">
+                            <i class="bi bi-inbox fs-2" aria-hidden="true"></i>
+                        </div>
+                        <h5 class="fw-bold font-heading text-dark mb-1">No General Support Tickets Found</h5>
+                        <p class="small mb-0">There are currently no unassigned student requests matching your active filters.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-modern align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Ticket &amp; Subject</th>
+                                    <th>Student</th>
+                                    <th>Category</th>
+                                    <th class="text-center">Priority</th>
+                                    <th class="text-center">Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ticket in Model.Tickets)
+                                {
+                                    string priorityBadge = ticket.Priority switch
+                                    {
+                                        "Urgent" => "badge-soft-danger",
+                                        "High" => "badge-soft-warning",
+                                        _ => "badge-soft-info"
+                                    };
+                                    string statusBadge = ticket.Status switch
+                                    {
+                                        "Open" => "badge-soft-primary",
+                                        "In Review" => "badge-soft-info",
+                                        "Resolved" => "badge-soft-success",
+                                        _ => "bg-light text-secondary border"
+                                    };
+
+                                    <tr>
+                                        <td style="max-width: 340px;">
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <span class="badge badge-soft-primary rounded-pill fw-bold">@ticket.TicketCode</span>
+                                                <small class="text-muted">@ticket.CreatedAt.ToString("MMM dd, yyyy")</small>
+                                            </div>
+                                            <div class="fw-bold text-dark text-truncate" title="@ticket.Subject">@ticket.Subject</div>
+                                            <div class="small text-muted text-truncate" title="@ticket.Message">@ticket.Message</div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-semibold text-dark">@ticket.StudentFullName</div>
+                                            <div class="small text-muted">@ticket.StudentCode &bull; @ticket.StudentProgram</div>
+                                            <a asp-controller="Admin"
+                                               asp-action="Enrollments"
+                                               asp-route-viewMode="by-student"
+                                               asp-route-studentId="@ticket.StudentId"
+                                               class="small fw-semibold text-decoration-none"
+                                               style="color: var(--sims-primary-text);">
+                                                <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>Manage Courses
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-white text-dark border rounded-pill" style="border-color: var(--color-orange-200) !important;">@ticket.Category</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge @priorityBadge rounded-pill px-2 py-1 small">@ticket.Priority</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge @statusBadge rounded-pill px-2 py-1 small">@ticket.Status</span>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="d-flex gap-1 justify-content-end flex-wrap">
+                                                @if (!ticket.IsClosed && string.Equals(ticket.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <form asp-controller="Admin" asp-action="UpdateSupportTicketStatus" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="TicketId" value="@ticket.Id" />
+                                                        <input type="hidden" name="Status" value="In Review" />
+                                                        <input type="hidden" name="ReturnStatusFilter" value="@Model.StatusFilter" />
+                                                        <input type="hidden" name="ReturnCategoryFilter" value="@Model.CategoryFilter" />
+                                                        <input type="hidden" name="ReturnPriorityFilter" value="@Model.PriorityFilter" />
+                                                        <input type="hidden" name="ReturnSearchQuery" value="@Model.SearchQuery" />
+                                                        <button type="submit" class="btn btn-sm btn-light border rounded-pill px-2 fw-semibold" title="Mark In Review">
+                                                            <i class="bi bi-hourglass-split text-info" aria-hidden="true"></i>
+                                                        </button>
+                                                    </form>
+                                                }
+                                                <button type="button"
+                                                        class="btn btn-sm @(ticket.IsClosed ? "btn-light border text-secondary" : "btn-outline-primary") rounded-pill px-3 fw-semibold"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#respondSupportModal"
+                                                        data-ticket-id="@ticket.Id"
+                                                        data-ticket-code="@ticket.TicketCode"
+                                                        data-ticket-subject="@ticket.Subject"
+                                                        data-ticket-message="@ticket.Message"
+                                                        data-ticket-category="@ticket.Category"
+                                                        data-ticket-priority="@ticket.Priority"
+                                                        data-ticket-status="@ticket.Status"
+                                                        data-ticket-closed="@(ticket.IsClosed ? "true" : "false")"
+                                                        data-ticket-response="@(ticket.ResponseMessage ?? "")"
+                                                        data-student-label="@($"{ticket.StudentFullName} ({ticket.StudentCode}) — {ticket.StudentEmail}")">
+                                                    <i class="bi @(ticket.IsClosed ? "bi-eye" : "bi-reply-fill") me-1" aria-hidden="true"></i>
+                                                    @(ticket.IsClosed ? "View" : "Respond")
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: RESPOND / VIEW GENERAL SUPPORT TICKET -->
+<div class="modal fade" id="respondSupportModal" tabindex="-1" aria-labelledby="respondSupportModalLabel" aria-hidden="true" data-no-reset>
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom p-4" style="background: var(--sims-gradient-soft); border-color: var(--color-orange-200) !important;">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span id="modalTicketCode" class="badge badge-soft-primary rounded-pill px-3 py-1 fw-bold"></span>
+                        <span id="modalTicketCategory" class="badge bg-white border text-secondary rounded-pill px-2 py-1 small"></span>
+                        <span id="modalTicketPriority" class="badge badge-soft-warning rounded-pill px-2 py-1 small"></span>
+                        <span id="modalTicketStatusBadge" class="badge badge-soft-info rounded-pill px-2 py-1 small"></span>
+                    </div>
+                    <h5 class="modal-title fw-bold font-heading text-dark mb-0" id="respondSupportModalLabel">Ticket Details</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form asp-controller="Admin" asp-action="RespondSupportTicket" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="TicketId" id="modalTicketId" />
+                <input type="hidden" name="ReturnStatusFilter" value="@Model.StatusFilter" />
+                <input type="hidden" name="ReturnCategoryFilter" value="@Model.CategoryFilter" />
+                <input type="hidden" name="ReturnPriorityFilter" value="@Model.PriorityFilter" />
+                <input type="hidden" name="ReturnSearchQuery" value="@Model.SearchQuery" />
+
+                <div class="modal-body p-4 bg-white">
+                    <div class="p-3 rounded-3 border mb-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                        <div class="small text-muted text-uppercase fw-bold mb-1">Submitted By</div>
+                        <div id="modalStudentLabel" class="fw-bold text-dark small mb-2"></div>
+                        <div class="small text-muted text-uppercase fw-bold mb-1">Student Message</div>
+                        <p id="modalTicketMessage" class="mb-0 small text-secondary" style="white-space: pre-wrap;"></p>
+                    </div>
+
+                    <div id="modalClosedNotice" class="alert border-0 rounded-3 small d-none mb-3"
+                         style="background: var(--sims-warning-subtle); color: var(--sims-warning-text);">
+                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
+                        This ticket is <strong>Closed</strong> and archived. No further modifications can be made.
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="modalTicketStatus" class="form-label small fw-bold text-uppercase text-muted">Update Status</label>
+                        <select id="modalTicketStatus" name="Status" class="form-select form-control-modern">
+                            <option value="In Review">In Review</option>
+                            <option value="Resolved" selected>Resolved</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="modalResponseMessage" class="form-label small fw-bold text-uppercase text-muted">Administrative Response</label>
+                        <textarea id="modalResponseMessage"
+                                  name="ResponseMessage"
+                                  rows="4"
+                                  minlength="5"
+                                  maxlength="1500"
+                                  required
+                                  class="form-control form-control-modern"
+                                  placeholder="Enter your official response to the student (minimum 5 characters)..."></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top p-3 d-flex justify-content-end gap-2" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" id="modalSubmitResponseBtn" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">
+                        <i class="bi bi-send-fill me-1" aria-hidden="true"></i> Send Response &amp; Notify
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const modal = document.getElementById("respondSupportModal");
+            if (!modal) return;
+
+            modal.addEventListener("show.bs.modal", function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) { event.preventDefault(); return; }
+
+                const isClosed = btn.dataset.ticketClosed === "true";
+                document.getElementById("modalTicketId").value = btn.dataset.ticketId || "";
+                document.getElementById("modalTicketCode").textContent = btn.dataset.ticketCode || "";
+                document.getElementById("modalTicketCategory").textContent = btn.dataset.ticketCategory || "";
+                document.getElementById("modalTicketPriority").textContent = btn.dataset.ticketPriority || "";
+                document.getElementById("modalTicketStatusBadge").textContent = btn.dataset.ticketStatus || "";
+                document.getElementById("respondSupportModalLabel").textContent = btn.dataset.ticketSubject || "Ticket Details";
+                document.getElementById("modalStudentLabel").textContent = btn.dataset.studentLabel || "";
+                document.getElementById("modalTicketMessage").textContent = btn.dataset.ticketMessage || "";
+
+                const statusSelect = document.getElementById("modalTicketStatus");
+                const responseInput = document.getElementById("modalResponseMessage");
+                const submitBtn = document.getElementById("modalSubmitResponseBtn");
+                const closedNotice = document.getElementById("modalClosedNotice");
+
+                responseInput.value = btn.dataset.ticketResponse || "";
+                const curStatus = btn.dataset.ticketStatus || "Open";
+                statusSelect.value = (curStatus === "In Review" || curStatus === "Resolved" || curStatus === "Closed")
+                    ? curStatus
+                    : "Resolved";
+
+                statusSelect.disabled = isClosed;
+                responseInput.readOnly = isClosed;
+                submitBtn.classList.toggle("d-none", isClosed);
+                closedNotice.classList.toggle("d-none", !isClosed);
+            });
+        });
+    </script>
+}

@@ -6,13 +6,13 @@
     ViewData["HideNav"] = true;
 
     var academicDays = ScheduleParser.AcademicDays;
-    var todayDow = DateTime.Now.DayOfWeek;
+    var todayDow = Model.CurrentDayOfWeek;
 }
 
 <style>
     .schedule-grid {
         display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         gap: 0.85rem;
     }
 
@@ -191,7 +191,7 @@
         }
 
         .schedule-grid {
-            grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+            grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
             gap: 0.5rem !important;
         }
 
@@ -448,10 +448,10 @@
                     </div>
                     <h4 class="fw-bold font-heading text-dark mb-2">Your Class Schedule Is Empty</h4>
                     <p class="text-muted mx-auto mb-4" style="max-width: 50ch;">
-                        You are not currently enrolled in any courses. Browse the Course Catalog to register for classes and your weekly timetable will build itself automatically.
+                        You have no active assigned courses for this term. Course schedules are assigned by Academic Administration — submit a request via Help &amp; Advising if you need assistance.
                     </p>
-                    <a asp-controller="Student" asp-action="Courses" asp-fragment="catalog" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
-                        <i class="bi bi-compass-fill me-1" aria-hidden="true"></i> Browse Course Catalog
+                    <a asp-controller="Student" asp-action="Help" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                        <i class="bi bi-life-preserver me-1" aria-hidden="true"></i> Contact Help &amp; Advising
                     </a>
                 </section>
             }

@@ -6,6 +6,7 @@ namespace SIMS.Models.ViewModels
     {
         [Required(ErrorMessage = "Student ID / Code is required")]
         [MaxLength(20, ErrorMessage = "Student Code cannot exceed 20 characters")]
+        [RegularExpression(@"^[A-Za-z0-9_-]{3,20}$", ErrorMessage = "Student Code must be 3–20 characters and contain only letters, digits, hyphens, or underscores.")]
         [Display(Name = "Student Code")]
         public string StudentCode { get; set; } = string.Empty;
 

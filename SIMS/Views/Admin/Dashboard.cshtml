@@ -13,7 +13,9 @@
         AdminName = Model.AdminName,
         TotalStudents = Model.TotalStudents,
         TotalFaculty = Model.TotalFaculty,
-        ActiveCourses = Model.ActiveCourses
+        ActiveCourses = Model.ActiveCourses,
+        TotalEnrollments = Model.TotalEnrollments,
+        OpenSupportTicketsCount = Model.OpenSupportTicketsCount
     })
 
     <!-- Admin Workspace Content Area -->
@@ -131,9 +133,10 @@
                             <div class="col-6 col-md-3">
                                 <select name="program" class="form-select form-control-modern rounded-pill" onchange="this.form.submit()">
                                     <option value="All" selected="@(Model.SelectedProgramFilter == "All")">All Programs</option>
-                                    <option value="Software Engineering" selected="@(Model.SelectedProgramFilter == "Software Engineering")">Software Eng.</option>
-                                    <option value="Artificial Intelligence" selected="@(Model.SelectedProgramFilter == "Artificial Intelligence")">AI & Robotics</option>
-                                    <option value="Cybersecurity" selected="@(Model.SelectedProgramFilter == "Cybersecurity")">Cybersecurity</option>
+                                    @foreach (var prog in Model.AvailablePrograms)
+                                    {
+                                        <option value="@prog" selected="@(Model.SelectedProgramFilter == prog)">@prog</option>
+                                    }
                                 </select>
                             </div>
                             <div class="col-6 col-md-2">
@@ -142,6 +145,7 @@
                                     <option value="Active" selected="@(Model.SelectedStatusFilter == "Active")">Active</option>
                                     <option value="Graduated" selected="@(Model.SelectedStatusFilter == "Graduated")">Graduated</option>
                                     <option value="Suspended" selected="@(Model.SelectedStatusFilter == "Suspended")">Suspended</option>
+                                    <option value="Archived" selected="@(Model.SelectedStatusFilter == "Archived")">Archived</option>
                                 </select>
                             </div>
                             <div class="col-12 col-md-2 d-flex justify-content-end">
@@ -200,17 +204,33 @@
                                                 </span>
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge @(student.Status == "Active" ? "badge-soft-success" : student.Status == "Graduated" ? "badge-soft-primary" : "badge-soft-danger") rounded-pill px-3 py-1">
+                                                <span class="badge @(student.Status == "Active" ? "badge-soft-success" : student.Status == "Graduated" ? "badge-soft-primary" : student.Status == "Archived" ? "badge-soft-warning" : "badge-soft-danger") rounded-pill px-3 py-1">
                                                     @student.Status
                                                 </span>
                                             </td>
                                             <td class="text-end">
                                                 <div class="d-flex gap-1 justify-content-end">
+                                                    <a asp-controller="Admin"
+                                                       asp-action="Enrollments"
+                                                       asp-route-viewMode="by-student"
+                                                       asp-route-studentId="@student.Id"
+                                                       class="btn btn-sm btn-light border rounded-circle"
+                                                       data-bs-toggle="tooltip"
+                                                       data-bs-placement="top"
+                                                       title="Assign Courses to @student.FullName"
+                                                       aria-label="Assign Courses to @student.FullName">
+                                                        <i class="bi bi-journal-plus" style="color: var(--sims-primary-text);" aria-hidden="true"></i>
+                                                    </a>
                                                     <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Edit Student Record" aria-label="Edit Student Record"
                                                             data-bs-toggle="modal" data-bs-target="#editStudentModal"
                                                             data-id="@student.Id" data-code="@student.StudentCode" data-name="@student.FullName"
                                                             data-email="@student.Email" data-program="@student.Program" data-status="@student.Status">
                                                         <i class="bi bi-pencil-fill text-muted"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Reset Student Password" aria-label="Reset Student Password"
+                                                            data-bs-toggle="modal" data-bs-target="#resetStudentPasswordModal"
+                                                            data-student-id="@student.Id" data-student-label="@($"{student.FullName} ({student.StudentCode})")">
+                                                        <i class="bi bi-key-fill text-warning" aria-hidden="true"></i>
                                                     </button>
                                                     <button type="button"
                                                             class="btn btn-sm btn-light border rounded-circle"
@@ -254,8 +274,20 @@
                             @foreach (var log in Model.AuditLogs)
                             {
                                 <div class="timeline-item d-flex gap-3 mb-4 position-relative">
-                                    <div class="timeline-icon rounded-circle d-flex align-items-center justify-content-center @(log.Severity == "Warning" ? "badge-soft-warning" : "badge-soft-primary")" style="width: 36px; height: 36px; min-width: 36px; z-index: 2;">
-                                        <i class="bi @(log.Severity == "Warning" ? "bi-shield-exclamation" : "bi-check2-circle")"></i>
+                                    @{
+                                        var severityClass = log.Severity == "Critical"
+                                            ? "badge-soft-danger"
+                                            : log.Severity == "Warning"
+                                                ? "badge-soft-warning"
+                                                : "badge-soft-primary";
+                                        var severityIcon = log.Severity == "Critical"
+                                            ? "bi-exclamation-octagon-fill"
+                                            : log.Severity == "Warning"
+                                                ? "bi-shield-exclamation"
+                                                : "bi-check2-circle";
+                                    }
+                                    <div class="timeline-icon rounded-circle d-flex align-items-center justify-content-center @severityClass" style="width: 36px; height: 36px; min-width: 36px; z-index: 2;">
+                                        <i class="bi @severityIcon"></i>
                                     </div>
                                     <div class="flex-grow-1">
                                         <div class="d-flex justify-content-between align-items-start">
@@ -340,11 +372,18 @@
                                                 }
                                             </td>
                                             <td class="text-end">
-                                                <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Edit Faculty" aria-label="Edit Faculty"
-                                                        data-bs-toggle="modal" data-bs-target="#editFacultyModal"
-                                                        data-id="@fac.FacultyId" data-name="@fac.FacultyName" data-email="@fac.Email" data-department="@fac.Department">
-                                                    <i class="bi bi-pencil-fill text-muted" aria-hidden="true"></i>
-                                                </button>
+                                                <div class="d-flex gap-1 justify-content-end">
+                                                    <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Reset Faculty Password" aria-label="Reset Faculty Password"
+                                                            data-bs-toggle="modal" data-bs-target="#resetFacultyPasswordModal"
+                                                            data-faculty-id="@fac.FacultyId" data-faculty-label="@($"{fac.FacultyName} ({fac.Email})")">
+                                                        <i class="bi bi-key-fill text-warning" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-light border rounded-circle" title="Edit Faculty" aria-label="Edit Faculty"
+                                                            data-bs-toggle="modal" data-bs-target="#editFacultyModal"
+                                                            data-id="@fac.FacultyId" data-name="@fac.FacultyName" data-email="@fac.Email" data-department="@fac.Department">
+                                                        <i class="bi bi-pencil-fill text-muted" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     }
@@ -397,7 +436,10 @@
                                     {
                                         <tr>
                                             <td>
-                                                <span class="fw-bold d-block text-dark">@course.CourseCode</span>
+                                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                    <span class="fw-bold text-dark">@course.CourseCode</span>
+                                                    <span class="badge badge-soft-warning rounded-pill px-2 py-0" style="font-size: 0.7rem;">@course.Semester</span>
+                                                </div>
                                                 <span class="small text-muted">@course.CourseName (@course.Credits Cr)</span>
                                             </td>
                                             <td class="text-center">
@@ -419,6 +461,16 @@
                                                             Assign
                                                         </button>
                                                     </form>
+                                                    <a asp-controller="Admin"
+                                                       asp-action="Enrollments"
+                                                       asp-route-viewMode="by-course"
+                                                       asp-route-courseId="@course.CourseId"
+                                                       class="btn btn-sm btn-outline-secondary rounded-pill flex-shrink-0 text-nowrap"
+                                                       data-bs-toggle="tooltip"
+                                                       data-bs-placement="top"
+                                                       title="Manage Students in @course.CourseCode">
+                                                        <i class="bi bi-people-fill me-1" aria-hidden="true"></i> Manage Students
+                                                    </a>
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-primary rounded-pill flex-shrink-0"
                                                             data-bs-toggle="modal"
@@ -426,6 +478,7 @@
                                                             data-course-id="@course.CourseId"
                                                             data-course-code="@course.CourseCode"
                                                             data-course-name="@course.CourseName"
+                                                            data-course-semester="@course.Semester"
                                                             data-course-credits="@course.Credits"
                                                             data-course-schedule="@course.ScheduleTime"
                                                             data-course-room="@course.Room"
@@ -473,7 +526,7 @@
                     </div>
                     <div><label for="editStudentStatus" class="form-label">Status</label>
                         <select name="Status" id="editStudentStatus" class="form-select" required>
-                            <option value="Active">Active</option><option value="Graduated">Graduated</option><option value="Suspended">Suspended</option>
+                            <option value="Active">Active</option><option value="Graduated">Graduated</option><option value="Suspended">Suspended</option><option value="Archived">Archived</option>
                         </select>
                     </div>
                 </div>
@@ -563,6 +616,17 @@
                         <div class="col-12">
                             <label asp-for="NewStudent.Password" class="form-label small fw-bold text-muted text-uppercase">Initial Password</label>
                             <input asp-for="NewStudent.Password" type="password" minlength="8" class="form-control form-control-modern" placeholder="Min. 8 chars with 1 letter &amp; 1 digit" required />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="NewStudent.InitialSemester" class="form-label small fw-bold text-muted text-uppercase">Starting Semester Package (Optional)</label>
+                            <select asp-for="NewStudent.InitialSemester" class="form-select form-control-modern">
+                                <option value="">-- None (Assign Later) --</option>
+                                <option value="Semester 1">Semester 1</option>
+                                <option value="Semester 2">Semester 2</option>
+                                <option value="Semester 3">Semester 3</option>
+                                <option value="Semester 4">Semester 4</option>
+                            </select>
+                            <div class="form-text small">Automatically enrolls the student in all non-conflicting available courses for that semester (up to 24 credits).</div>
                         </div>
                     </div>
                 </div>
@@ -656,14 +720,84 @@
                 <input type="hidden" name="id" id="archiveStudentId" />
                 <div class="modal-body p-4 bg-white">
                     <p class="mb-0 text-secondary">
-                        Are you sure you want to permanently archive the record for
+                        Are you sure you want to archive the student account for
                         <strong class="text-dark" id="archiveStudentName"></strong>?
-                        This action cannot be undone.
+                        Portal login and new course assignments will be disabled while preserving all historical grades, enrollments, and attendance records.
                     </p>
                 </div>
                 <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
                     <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Archive Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Reset Student Password -->
+<div class="modal fade" id="resetStudentPasswordModal" tabindex="-1" aria-labelledby="resetStudentPasswordModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <h5 class="modal-title fw-bold text-dark" id="resetStudentPasswordModalLabel">
+                    <i class="bi bi-key-fill text-warning me-2" aria-hidden="true"></i>Reset Student Password
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="ResetStudentPassword" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="resetStudentId" />
+                <div class="modal-body p-4 bg-white">
+                    <p class="small text-secondary mb-3">
+                        Setting a new password for <strong class="text-dark" id="resetStudentLabel"></strong>. The student will receive a security notification.
+                    </p>
+                    <div class="mb-3">
+                        <label for="resetStudentNewPassword" class="form-label small fw-bold text-uppercase text-muted">New Password</label>
+                        <input type="password" id="resetStudentNewPassword" name="newPassword" minlength="8" maxlength="72" class="form-control form-control-modern" placeholder="Min. 8 chars with 1 letter &amp; 1 digit" required />
+                    </div>
+                    <div>
+                        <label for="resetStudentConfirmPassword" class="form-label small fw-bold text-uppercase text-muted">Confirm Password</label>
+                        <input type="password" id="resetStudentConfirmPassword" name="confirmPassword" minlength="8" maxlength="72" class="form-control form-control-modern" placeholder="Re-enter new password" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Reset Faculty Password -->
+<div class="modal fade" id="resetFacultyPasswordModal" tabindex="-1" aria-labelledby="resetFacultyPasswordModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom p-4" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                <h5 class="modal-title fw-bold text-dark" id="resetFacultyPasswordModalLabel">
+                    <i class="bi bi-key-fill text-warning me-2" aria-hidden="true"></i>Reset Faculty Password
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Admin" asp-action="ResetFacultyPassword" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="facultyId" id="resetFacultyId" />
+                <div class="modal-body p-4 bg-white">
+                    <p class="small text-secondary mb-3">
+                        Setting a new password for <strong class="text-dark" id="resetFacultyLabel"></strong>. This action is logged in the Audit Trail.
+                    </p>
+                    <div class="mb-3">
+                        <label for="resetFacultyNewPassword" class="form-label small fw-bold text-uppercase text-muted">New Password</label>
+                        <input type="password" id="resetFacultyNewPassword" name="newPassword" minlength="8" maxlength="72" class="form-control form-control-modern" placeholder="Min. 8 chars with 1 letter &amp; 1 digit" required />
+                    </div>
+                    <div>
+                        <label for="resetFacultyConfirmPassword" class="form-label small fw-bold text-uppercase text-muted">Confirm Password</label>
+                        <input type="password" id="resetFacultyConfirmPassword" name="confirmPassword" minlength="8" maxlength="72" class="form-control form-control-modern" placeholder="Re-enter new password" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top p-3" style="background: var(--color-orange-50); border-color: var(--color-orange-200) !important;">
+                    <button type="button" class="btn btn-light border rounded-pill px-4 text-secondary fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-gradient rounded-pill px-4 fw-bold">Reset Password</button>
                 </div>
             </form>
         </div>
@@ -739,6 +873,17 @@
                     setValue('editCourseId', data.courseId);
                     setValue('editCourseCode', data.courseCode);
                     setValue('editCourseName', data.courseName);
+                    const semesterSelect = document.getElementById('editCourseSemester');
+                    if (semesterSelect) {
+                        semesterSelect.querySelectorAll('option[data-existing]').forEach(option => option.remove());
+                        const semVal = data.courseSemester || 'Semester 1';
+                        if (!Array.from(semesterSelect.options).some(option => option.value === semVal)) {
+                            const option = new Option(semVal, semVal);
+                            option.dataset.existing = 'true';
+                            semesterSelect.add(option);
+                        }
+                        semesterSelect.value = semVal;
+                    }
                     setValue('editCourseCredits', data.courseCredits || '3');
                     setValue('editCourseScheduleTime', data.courseSchedule);
                     setValue('editCourseRoom', data.courseRoom);
@@ -754,6 +899,34 @@
                     setValue('archiveStudentId', data.studentId);
                     const nameEl = document.getElementById('archiveStudentName');
                     if (nameEl) nameEl.textContent = data.studentName || 'this student';
+                });
+            }
+
+            const resetStudentModal = document.getElementById('resetStudentPasswordModal');
+            if (resetStudentModal) {
+                resetStudentModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('resetStudentId', data.studentId);
+                    const labelEl = document.getElementById('resetStudentLabel');
+                    if (labelEl) labelEl.textContent = data.studentLabel || 'this student';
+                });
+            }
+
+            const resetFacultyModal = document.getElementById('resetFacultyPasswordModal');
+            if (resetFacultyModal) {
+                resetFacultyModal.addEventListener('show.bs.modal', event => {
+                    const data = event.relatedTarget?.dataset;
+                    if (!data) { event.preventDefault(); return; }
+                    setValue('resetFacultyId', data.facultyId);
+                    const labelEl = document.getElementById('resetFacultyLabel');
+                    if (labelEl) labelEl.textContent = data.facultyLabel || 'this faculty member';
+                });
+            }
+
+            if (typeof bootstrap !== "undefined" && bootstrap.Tooltip) {
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                    bootstrap.Tooltip.getOrCreateInstance(el);
                 });
             }
 

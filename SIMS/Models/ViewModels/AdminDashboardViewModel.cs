@@ -11,6 +11,8 @@ namespace SIMS.Models.ViewModels
         public int TotalStudents { get; set; }
         public int TotalFaculty { get; set; }
         public int ActiveCourses { get; set; }
+        public int? TotalEnrollments { get; set; }
+        public int? OpenSupportTicketsCount { get; set; }
     }
 
     public class StudentRecordItemViewModel
@@ -53,6 +55,9 @@ namespace SIMS.Models.ViewModels
         public DateTime EnrollmentDate { get; set; } = DateTime.UtcNow;
         [Required(ErrorMessage = "Initial password is required"), StringLength(72, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters")]
         public string Password { get; set; } = string.Empty;
+
+        [StringLength(50)]
+        public string? InitialSemester { get; set; }
     }
 
     public class UpdateStudentInputModel
@@ -65,7 +70,7 @@ namespace SIMS.Models.ViewModels
         public string Email { get; set; } = string.Empty;
         [Required, StringLength(100)]
         public string Program { get; set; } = string.Empty;
-        [Required, RegularExpression("^(Active|Graduated|Suspended)$")]
+        [Required, RegularExpression("^(Active|Graduated|Suspended|Archived)$")]
         public string Status { get; set; } = string.Empty;
     }
 
@@ -96,6 +101,7 @@ namespace SIMS.Models.ViewModels
         public Guid CourseId { get; set; }
         public string CourseCode { get; set; } = string.Empty;
         public string CourseName { get; set; } = string.Empty;
+        public string Semester { get; set; } = "Semester 1";
         public int Credits { get; set; }
         public string ScheduleTime { get; set; } = string.Empty;
         public string Room { get; set; } = string.Empty;
@@ -135,12 +141,15 @@ namespace SIMS.Models.ViewModels
         public int TotalStudents { get; set; }
         public int TotalFaculty { get; set; }
         public int ActiveCourses { get; set; }
+        public int TotalEnrollments { get; set; }
+        public int OpenSupportTicketsCount { get; set; }
         public double AverageSystemGpa { get; set; }
         public int SystemAlertsCount { get; set; }
 
         public string SearchQuery { get; set; } = string.Empty;
         public string SelectedProgramFilter { get; set; } = "All";
         public string SelectedStatusFilter { get; set; } = "All";
+        public List<string> AvailablePrograms { get; set; } = new();
 
         public List<StudentRecordItemViewModel> Students { get; set; } = new();
         public List<FacultyRecordItemViewModel> Faculties { get; set; } = new();

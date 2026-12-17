@@ -7,6 +7,15 @@ namespace SIMS.Models.Entities
 {
     public class Course
     {
+        public static readonly string[] DefaultSemesters =
+        {
+            "Semester 1",
+            "Semester 2",
+            "Semester 3",
+            "Semester 4",
+            "Elective"
+        };
+
         [Key]
         public Guid CourseId { get; set; } = Guid.NewGuid();
 
@@ -15,6 +24,9 @@ namespace SIMS.Models.Entities
 
         [Required, MaxLength(200)]
         public string CourseName { get; set; } = string.Empty;
+
+        [Required, MaxLength(50)]
+        public string Semester { get; set; } = "Semester 1";
 
         public int Credits { get; set; }
 
@@ -25,6 +37,9 @@ namespace SIMS.Models.Entities
         public string Room { get; set; } = string.Empty;
 
         public Guid? FacultyId { get; set; }
+
+        [Timestamp]
+        public byte[]? RowVersion { get; set; }
 
         // Navigation Properties
         [ForeignKey(nameof(FacultyId))]

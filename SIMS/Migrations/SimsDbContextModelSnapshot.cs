@@ -176,6 +176,9 @@ namespace SIMS.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("PerformedBy")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -196,12 +199,19 @@ namespace SIMS.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ActorUserId");
+
                     b.HasIndex("Severity");
+
+                    b.HasIndex("TargetUserId");
 
                     b.HasIndex("Timestamp");
 
@@ -247,10 +257,20 @@ namespace SIMS.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("ScheduleTime")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Semester")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("CourseId");
 
@@ -270,7 +290,8 @@ namespace SIMS.Migrations
                             Credits = 4,
                             FacultyId = new Guid("11111111-1111-1111-1111-111111111111"),
                             Room = "Lab 402 - Tech Wing",
-                            ScheduleTime = "Mon, Wed (09:00 - 11:30)"
+                            ScheduleTime = "Mon, Wed (09:00 - 11:30)",
+                            Semester = "Semester 1"
                         },
                         new
                         {
@@ -280,7 +301,8 @@ namespace SIMS.Migrations
                             Credits = 3,
                             FacultyId = new Guid("11111111-1111-1111-1111-111111111111"),
                             Room = "Auditorium 2B",
-                            ScheduleTime = "Tue, Thu (13:30 - 15:30)"
+                            ScheduleTime = "Tue, Thu (13:30 - 15:30)",
+                            Semester = "Semester 2"
                         });
                 });
 
@@ -313,6 +335,11 @@ namespace SIMS.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -356,7 +383,7 @@ namespace SIMS.Migrations
                             AttendanceScore = 9.5,
                             CourseId = new Guid("22222222-2222-2222-2222-222222222222"),
                             FinalScore = 34.0,
-                            LetterGrade = "A-",
+                            LetterGrade = "A",
                             MidtermScore = 25.0,
                             Note = "Solid cloud architecture patterns.",
                             Status = "Submitted",
@@ -390,6 +417,11 @@ namespace SIMS.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.HasKey("FacultyId");
 
                     b.HasIndex("Email")
@@ -404,7 +436,8 @@ namespace SIMS.Migrations
                             Department = "Department of Software Engineering & Architecture",
                             Email = "vancem@fpt.edu.vn",
                             FacultyName = "Dr. Michael Vance",
-                            PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOF8KfyBfX4omEVVVTzh8y1AdC6BtobkC"
+                            PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOF8KfyBfX4omEVVVTzh8y1AdC6BtobkC",
+                            SecurityStamp = "a1b2c3d4e5f640008000000000000002"
                         });
                 });
 
@@ -553,6 +586,11 @@ namespace SIMS.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -583,6 +621,7 @@ namespace SIMS.Migrations
                             Gpa = 3.8199999999999998,
                             PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOF8KfyBfX4omEVVVTzh8y1AdC6BtobkC",
                             Program = "Software Engineering",
+                            SecurityStamp = "a1b2c3d4e5f640008000000000000003",
                             Status = "Active",
                             StudentCode = "BH02383"
                         });
@@ -707,6 +746,11 @@ namespace SIMS.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -720,7 +764,8 @@ namespace SIMS.Migrations
                             Id = new Guid("99999999-9999-9999-9999-999999999999"),
                             Email = "adminduc000@gmail.com",
                             FullName = "Duc Tran (System Admin)",
-                            PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOKlySru39VvENm.dVpzLdZEClj4puKeC"
+                            PasswordHash = "$2a$11$ABCDEFGHIJKLMNOPQRSTUOKlySru39VvENm.dVpzLdZEClj4puKeC",
+                            SecurityStamp = "a1b2c3d4e5f640008000000000000001"
                         });
                 });
 

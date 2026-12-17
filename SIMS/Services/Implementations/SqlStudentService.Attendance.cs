@@ -29,10 +29,7 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            var student = await _context.Students
-                .AsNoTracking()
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
                 .AsSplitQuery()
                 .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(10))
                 .Include(s => s.Enrollments)
@@ -40,7 +37,7 @@ namespace SIMS.Services.Implementations
                         .ThenInclude(c => c.Faculty)
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.AttendanceRecords)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -161,6 +158,8 @@ namespace SIMS.Services.Implementations
             string standing;
             if (totalRecorded == 0)
                 standing = "Pending";
+            else if (coursesAtRisk > 0)
+                standing = "At Risk (Exam Eligibility Warning)";
             else if (overallRate >= 90.0)
                 standing = "Excellent (≥ 90%)";
             else if (overallRate >= AttendancePolicyHelper.MinimumAttendancePercentage)
@@ -241,27 +240,30 @@ namespace SIMS.Services.Implementations
         public async Task<(byte[] Content, string FileName)> ExportAttendanceCsvAsync(string userEmail)
         {
             var data = await GetStudentAttendanceAsync(userEmail);
-            var safeCode = string.IsNullOrWhiteSpace(data.StudentCode) ? "Student" : data.StudentCode.Trim();
+            var safeCode = CsvExportHelper.SanitizeFileNameSegment(data.StudentCode, "Student");
 
-            var sb = new StringBuilder();
-            sb.AppendLine("SIMS Official Attendance Log Report");
-            sb.AppendLine($"Student Name,{CsvExportHelper.EscapeCsvField(data.FullName)}");
-            sb.AppendLine($"Student Code,{CsvExportHelper.EscapeCsvField(data.StudentCode)}");
-            sb.AppendLine($"Program,{CsvExportHelper.EscapeCsvField(data.MajorProgram)}");
-            sb.AppendLine($"Overall Attendance Rate,{data.OverallAttendanceRate.ToString("0.0", CultureInfo.InvariantCulture)}%");
-            sb.AppendLine($"Attendance Standing,{CsvExportHelper.EscapeCsvField(data.AttendanceStanding)}");
-            sb.AppendLine($"Policy,Present + Late + Excused count toward the 80% minimum exam eligibility requirement.");
-            sb.AppendLine($"Generated (UTC),{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC");
-            sb.AppendLine();
+            var builder = new CsvDocumentBuilder()
+                .AddTitle("SIMS Official Attendance Log Report")
+                .AddMetadata("Student Name", data.FullName)
+                .AddMetadata("Student Code", data.StudentCode)
+                .AddMetadata("Program", data.MajorProgram)
+                .AddMetadata("Overall Attendance Rate", $"{data.OverallAttendanceRate.ToString("0.0", CultureInfo.InvariantCulture)}%")
+                .AddMetadata("Attendance Standing", data.AttendanceStanding)
+                .AddMetadata("Policy", "Present + Late + Excused count toward the 80% minimum exam eligibility requirement.")
+                .AddMetadata("Generated (UTC)", $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC")
+                .AddBlankLine()
+                .AddTitle("Course Attendance Summary")
+                .WithHeaders(
+                    "Course Code", "Course Name", "Instructor", "Recorded Sessions",
+                    "Present", "Late", "Excused", "Absent",
+                    "Attendance Rate (%)", "Attendance Score (/10)", "Remaining Allowed Absences", "Eligibility Status");
 
-            sb.AppendLine("Course Attendance Summary");
-            sb.AppendLine("Course Code,Course Name,Instructor,Recorded Sessions,Present,Late,Excused,Absent,Attendance Rate (%),Attendance Score (/10),Remaining Allowed Absences,Eligibility Status");
             foreach (var c in data.CourseSummaries)
             {
-                sb.AppendLine(string.Join(",",
-                    CsvExportHelper.EscapeCsvField(c.CourseCode),
-                    CsvExportHelper.EscapeCsvField(c.CourseName),
-                    CsvExportHelper.EscapeCsvField(c.InstructorName),
+                builder.AddRow(
+                    c.CourseCode,
+                    c.CourseName,
+                    c.InstructorName,
                     c.TotalRecordedSessions.ToString(CultureInfo.InvariantCulture),
                     c.PresentCount.ToString(CultureInfo.InvariantCulture),
                     c.LateCount.ToString(CultureInfo.InvariantCulture),
@@ -270,30 +272,30 @@ namespace SIMS.Services.Implementations
                     c.AttendanceRate.ToString("0.0", CultureInfo.InvariantCulture),
                     c.AttendanceScore.HasValue ? c.AttendanceScore.Value.ToString("0.0", CultureInfo.InvariantCulture) : "",
                     c.RemainingAllowedAbsences.ToString(CultureInfo.InvariantCulture),
-                    CsvExportHelper.EscapeCsvField(c.EligibilityStatus)
-                ));
+                    c.EligibilityStatus);
             }
 
-            sb.AppendLine();
-            sb.AppendLine("Session-by-Session Attendance Log");
-            sb.AppendLine("Session #,Date,Time Slot,Course Code,Course Name,Room,Status,Instructor,Remarks");
+            builder
+                .AddBlankLine()
+                .AddTitle("Session-by-Session Attendance Log")
+                .WithHeaders("Session #", "Date", "Time Slot", "Course Code", "Course Name", "Room", "Status", "Instructor", "Remarks");
+
             foreach (var log in data.AttendanceLogs)
             {
-                sb.AppendLine(string.Join(",",
+                builder.AddRow(
                     log.SessionNumber.ToString(CultureInfo.InvariantCulture),
                     log.SessionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    CsvExportHelper.EscapeCsvField(log.TimeSlot),
-                    CsvExportHelper.EscapeCsvField(log.CourseCode),
-                    CsvExportHelper.EscapeCsvField(log.CourseName),
-                    CsvExportHelper.EscapeCsvField(log.Room),
-                    CsvExportHelper.EscapeCsvField(log.Status),
-                    CsvExportHelper.EscapeCsvField(log.InstructorName),
-                    CsvExportHelper.EscapeCsvField(log.InstructorNote ?? string.Empty)
-                ));
+                    log.TimeSlot,
+                    log.CourseCode,
+                    log.CourseName,
+                    log.Room,
+                    log.Status,
+                    log.InstructorName,
+                    log.InstructorNote ?? string.Empty);
             }
 
             var fileName = $"SIMS_Attendance_{safeCode}_{DateTime.UtcNow:yyyyMMdd}.csv";
-            return (CsvExportHelper.ToUtf8CsvBytes(sb.ToString()), fileName);
+            return (builder.BuildBytes(), fileName);
         }
 
     }

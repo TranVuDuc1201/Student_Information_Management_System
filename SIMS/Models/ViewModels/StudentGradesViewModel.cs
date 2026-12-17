@@ -46,6 +46,8 @@ namespace SIMS.Models.ViewModels
         public double CumulativeGpa { get; set; }
         public double MaxGpa { get; set; } = 4.0;
         public int TotalEarnedCredits { get; set; }
+        public int TotalGradedCredits { get; set; }
+        public double TotalGradedQualityPoints { get; set; }
         public int TotalAttemptedCredits { get; set; }
         public int RequiredCredits { get; set; } = 135;
 

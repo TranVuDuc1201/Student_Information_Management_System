@@ -4,8 +4,8 @@
     ViewData["FluidLayout"] = true;
     ViewData["HideNav"] = true;
 
-    int attendedCount = Model.PresentCount + Model.LateCount;
-    int totalAwayCount = Model.AbsentCount + Model.ExcusedCount;
+    int attendedCount = Model.PresentCount + Model.LateCount + Model.ExcusedCount;
+    int absentOnlyCount = Model.AbsentCount;
     bool hasAlerts = Model.CoursesAtRiskCount > 0 || Model.CoursesWarningCount > 0;
     var statuses = new[] { "All", "Present", "Late", "Excused", "Absent" };
 }
@@ -239,6 +239,7 @@
                         <div class="d-flex align-items-center gap-2 flex-wrap small">
                             <span class="badge badge-soft-success rounded-pill">@Model.PresentCount Present</span>
                             <span class="badge badge-soft-warning rounded-pill">@Model.LateCount Late</span>
+                            <span class="badge badge-soft-info rounded-pill">@Model.ExcusedCount Excused</span>
                         </div>
                     </div>
                 </div>
@@ -247,18 +248,18 @@
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Absences &amp; Excused</span>
+                            <span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.04em;">Unexcused Absences</span>
                             <div class="stat-icon" style="width: 40px; height: 40px; font-size: 1.15rem; background: var(--sims-danger-subtle); color: var(--sims-danger-text);">
                                 <i class="bi bi-calendar-x-fill" aria-hidden="true"></i>
                             </div>
                         </div>
                         <div class="d-flex align-items-baseline gap-2 mb-2">
-                            <span class="display-6 fw-extrabold font-heading text-dark">@totalAwayCount</span>
-                            <span class="text-muted fw-semibold">missed</span>
+                            <span class="display-6 fw-extrabold font-heading text-dark">@absentOnlyCount</span>
+                            <span class="text-muted fw-semibold">absent</span>
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap small">
                             <span class="badge badge-soft-danger rounded-pill">@Model.AbsentCount Absent</span>
-                            <span class="badge badge-soft-info rounded-pill">@Model.ExcusedCount Excused</span>
+                            <span class="text-muted small">Excused counts as attended</span>
                         </div>
                     </div>
                 </div>
@@ -333,12 +334,12 @@
                          style="width: 76px; height: 76px; background: var(--color-orange-100); color: var(--sims-primary-text);">
                         <i class="bi bi-clipboard2-x fs-1" aria-hidden="true"></i>
                     </div>
-                    <h4 class="fw-bold font-heading text-dark mb-2">No Enrolled Courses Found</h4>
+                    <h4 class="fw-bold font-heading text-dark mb-2">No Assigned Courses Found</h4>
                     <p class="text-muted mx-auto mb-4" style="max-width: 50ch;">
-                        Once you enroll in courses for this term, your per-course attendance rates and session logs will be tracked here automatically.
+                        Once Academic Administration assigns courses for this term, your per-course attendance rates and session logs will be tracked here automatically.
                     </p>
-                    <a asp-controller="Student" asp-action="Courses" asp-fragment="catalog" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
-                        <i class="bi bi-compass-fill me-1" aria-hidden="true"></i> Browse Course Catalog
+                    <a asp-controller="Student" asp-action="Help" class="btn btn-primary-gradient rounded-pill px-4 py-2 fw-semibold">
+                        <i class="bi bi-life-preserver me-1" aria-hidden="true"></i> Contact Help &amp; Advising
                     </a>
                 </section>
             }

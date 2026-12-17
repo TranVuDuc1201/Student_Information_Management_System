@@ -41,10 +41,7 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            var student = await _context.Students
-                .AsNoTracking()
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
                 .AsSplitQuery()
                 .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(10))
                 .Include(s => s.Enrollments)
@@ -52,7 +49,7 @@ namespace SIMS.Services.Implementations
                         .ThenInclude(c => c.Faculty)
                 .Include(s => s.SupportTickets)
                     .ThenInclude(t => t.TargetFaculty)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -105,6 +102,7 @@ namespace SIMS.Services.Implementations
                     CreatedAt = t.CreatedAt,
                     UpdatedAt = t.UpdatedAt,
                     CanClose = string.Equals(t.Status, "Open", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(t.Status, "Resolved", StringComparison.OrdinalIgnoreCase)
                 })
                 .ToList();
 
@@ -183,9 +181,8 @@ namespace SIMS.Services.Implementations
                 return (false, "Invalid request submission.");
             }
 
-            var normalized = userEmail.Trim().ToLower();
-            var student = await _context.Students
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: false)
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -268,31 +265,22 @@ namespace SIMS.Services.Implementations
             };
 
             var performedBy = $"{student.FullName} ({student.StudentCode})";
-            if (performedBy.Length > 100) performedBy = performedBy[..100];
 
             _context.SupportTickets.Add(ticket);
 
-            _context.Notifications.Add(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = student.Id,
-                Category = "Notice",
-                Title = "Advising Request Submitted",
-                Message = $"Your request {ticketCode} ({category}) has been received and queued for review.",
-                IsUnread = true,
-                Timestamp = DateTime.UtcNow
-            });
+            _context.Notifications.Add(NotificationFactory.DirectMessage(
+                student.Id,
+                "Notice",
+                "Advising Request Submitted",
+                $"Your request {ticketCode} ({category}) has been received and queued for review."));
 
-            _context.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Support Ticket Created",
-                PerformedBy = performedBy,
-                Role = "Student",
-                TargetEntity = $"Ticket: {ticketCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            _context.AuditLogs.Add(AuditLogFactory.CreateInfo(
+                "Support Ticket Created",
+                performedBy,
+                "Student",
+                $"Ticket: {ticketCode}",
+                actorUserId: student.Id,
+                targetUserId: ticket.TargetFacultyId ?? student.Id));
 
             await _context.SaveChangesAsync();
             return (true, $"Your request {ticketCode} has been submitted successfully.");
@@ -305,9 +293,8 @@ namespace SIMS.Services.Implementations
                 return (false, "Invalid request parameters.");
             }
 
-            var normalized = userEmail.Trim().ToLower();
-            var student = await _context.Students
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: false)
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -323,7 +310,9 @@ namespace SIMS.Services.Implementations
                 return (false, "Support ticket was not found or you do not have permission to modify it.");
             }
 
-            if (!string.Equals(ticket.Status, "Open", StringComparison.OrdinalIgnoreCase))
+            bool isClosable = string.Equals(ticket.Status, "Open", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ticket.Status, "Resolved", StringComparison.OrdinalIgnoreCase);
+            if (!isClosable)
             {
                 return (false, $"Ticket {ticket.TicketCode} cannot be closed because its current status is '{ticket.Status}'.");
             }
@@ -332,18 +321,14 @@ namespace SIMS.Services.Implementations
             ticket.UpdatedAt = DateTime.UtcNow;
 
             var performedBy = $"{student.FullName} ({student.StudentCode})";
-            if (performedBy.Length > 100) performedBy = performedBy[..100];
 
-            _context.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Support Ticket Closed",
-                PerformedBy = performedBy,
-                Role = "Student",
-                TargetEntity = $"Ticket: {ticket.TicketCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            _context.AuditLogs.Add(AuditLogFactory.CreateInfo(
+                "Support Ticket Closed",
+                performedBy,
+                "Student",
+                $"Ticket: {ticket.TicketCode}",
+                actorUserId: student.Id,
+                targetUserId: ticket.TargetFacultyId ?? student.Id));
 
             await _context.SaveChangesAsync();
             return (true, $"Request {ticket.TicketCode} has been withdrawn and closed.");
@@ -369,8 +354,8 @@ namespace SIMS.Services.Implementations
             {
                 Id = "faq-credit-limit",
                 Category = "Courses",
-                Question = "What is the maximum credit limit per term and can I drop a graded course?",
-                Answer = "Students may enroll in up to 24 credits per academic term subject to class seat capacity (40 seats). Courses with status 'In Progress' can be dropped directly from My Courses, while courses whose grades have been finalized ('Submitted') are locked and cannot be dropped."
+                Question = "How are courses assigned and what is the maximum active credit limit per term?",
+                Answer = "Course assignments are managed by Academic Administration up to 24 active-term credits per student (subject to 40-seat course capacity and schedule conflict checks). Need a course addition, drop, or schedule adjustment? Submit a Course Registration request here in Help & Advising."
             },
             new FaqItemViewModel
             {

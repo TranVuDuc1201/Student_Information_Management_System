@@ -35,6 +35,9 @@ namespace SIMS.Models.Entities
         [MaxLength(500)]
         public string? Note { get; set; }
 
+        [Timestamp]
+        public byte[]? RowVersion { get; set; }
+
         // Navigation Properties
         [ForeignKey(nameof(StudentId))]
         public virtual Student Student { get; set; } = null!;

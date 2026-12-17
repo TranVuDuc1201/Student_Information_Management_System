@@ -91,54 +91,6 @@ namespace SIMS.Controllers
             }
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EnrollCourse(Guid courseId)
-        {
-            var userIdentifier = GetUserIdentifier();
-            if (string.IsNullOrEmpty(userIdentifier))
-            {
-                return RedirectToAction("Login", "Auth");
-            }
-
-            var (success, message) = await _studentService.EnrollCourseAsync(userIdentifier, courseId);
-            if (success)
-            {
-                TempData["SuccessMessage"] = message;
-            }
-            else
-            {
-                TempData["ErrorMessage"] = message;
-            }
-
-            return RedirectToAction(nameof(Courses));
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DropCourse(Guid enrollmentId)
-        {
-            var userIdentifier = GetUserIdentifier();
-            if (string.IsNullOrEmpty(userIdentifier))
-            {
-                return RedirectToAction("Login", "Auth");
-            }
-
-            var (success, message) = await _studentService.DropCourseAsync(userIdentifier, enrollmentId);
-            if (success)
-            {
-                TempData["SuccessMessage"] = message;
-            }
-            else
-            {
-                TempData["ErrorMessage"] = message;
-            }
-
-            return RedirectToAction(nameof(Courses));
-        }
-
-
-
         private string? GetUserIdentifier()
         {
             return User.FindFirstValue(ClaimTypes.NameIdentifier)

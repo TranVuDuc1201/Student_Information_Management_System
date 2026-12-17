@@ -106,5 +106,73 @@ namespace SIMS.Tests
             Assert.False(ScheduleParser.HasOverlap("Mon, Wed (09:00 - 11:00)", "Mon, Wed (11:00 - 13:00)"));
             Assert.False(ScheduleParser.HasOverlap("Mon, Wed (09:00 - 11:00)", "Tue, Thu (09:00 - 11:00)"));
         }
+
+        [Fact]
+        public void Parse_SingleSidedAmPmRanges_InfersMeridiemCorrectly()
+        {
+            var afternoon = ScheduleParser.Parse("Mon (1:30 - 3:30 PM)");
+            Assert.True(afternoon.IsParsed);
+            var afternoonSlot = Assert.Single(afternoon.Slots);
+            Assert.Equal(new TimeSpan(13, 30, 0), afternoonSlot.StartTime);
+            Assert.Equal(new TimeSpan(15, 30, 0), afternoonSlot.EndTime);
+            Assert.Equal(2.0, afternoonSlot.DurationHours);
+
+            var noonCrossing = ScheduleParser.Parse("Tue (11:00 - 1:00 PM)");
+            Assert.True(noonCrossing.IsParsed);
+            var noonSlot = Assert.Single(noonCrossing.Slots);
+            Assert.Equal(new TimeSpan(11, 0, 0), noonSlot.StartTime);
+            Assert.Equal(new TimeSpan(13, 0, 0), noonSlot.EndTime);
+
+            var morning = ScheduleParser.Parse("Wed (9:00 - 11:30 AM)");
+            Assert.True(morning.IsParsed);
+            var morningSlot = Assert.Single(morning.Slots);
+            Assert.Equal(new TimeSpan(9, 0, 0), morningSlot.StartTime);
+            Assert.Equal(new TimeSpan(11, 30, 0), morningSlot.EndTime);
+
+            // Reversed afternoon range must be rejected rather than warped into 03:30 AM
+            var reversedPm = ScheduleParser.Parse("Mon (3:30 - 1:30 PM)");
+            Assert.False(reversedPm.IsParsed);
+        }
+
+        [Fact]
+        public void Parse_HyphenatedDayRanges_ExpandsAllInclusiveDaysAndRejectsReversedRange()
+        {
+            var weekdays = ScheduleParser.Parse("Mon-Fri (09:00 - 11:00)");
+            Assert.True(weekdays.IsParsed);
+            Assert.Equal(5, weekdays.Slots.Count);
+            Assert.Equal(DayOfWeek.Monday, weekdays.Slots[0].DayOfWeek);
+            Assert.Equal(DayOfWeek.Tuesday, weekdays.Slots[1].DayOfWeek);
+            Assert.Equal(DayOfWeek.Wednesday, weekdays.Slots[2].DayOfWeek);
+            Assert.Equal(DayOfWeek.Thursday, weekdays.Slots[3].DayOfWeek);
+            Assert.Equal(DayOfWeek.Friday, weekdays.Slots[4].DayOfWeek);
+
+            var reversed = ScheduleParser.Parse("Fri-Mon (09:00 - 11:00)");
+            Assert.False(reversed.IsParsed);
+        }
+
+        [Fact]
+        public void Parse_MultiSlotScheduleWithDifferentTimes_ParsesAllSlotsAccuratelyAndRejectsMalformed()
+        {
+            var multi = ScheduleParser.Parse("Mon (09:00 - 11:00), Wed (13:00 - 15:00)");
+            Assert.True(multi.IsParsed);
+            Assert.Equal(2, multi.Slots.Count);
+
+            Assert.Equal(DayOfWeek.Monday, multi.Slots[0].DayOfWeek);
+            Assert.Equal(new TimeSpan(9, 0, 0), multi.Slots[0].StartTime);
+            Assert.Equal(new TimeSpan(11, 0, 0), multi.Slots[0].EndTime);
+
+            Assert.Equal(DayOfWeek.Wednesday, multi.Slots[1].DayOfWeek);
+            Assert.Equal(new TimeSpan(13, 0, 0), multi.Slots[1].StartTime);
+            Assert.Equal(new TimeSpan(15, 0, 0), multi.Slots[1].EndTime);
+
+            // Overlap check works on second slot specifically
+            Assert.True(ScheduleParser.HasOverlap("Mon (09:00 - 11:00), Wed (13:00 - 15:00)", "Wed (14:00 - 16:00)"));
+            Assert.False(ScheduleParser.HasOverlap("Mon (09:00 - 11:00), Wed (13:00 - 15:00)", "Wed (09:00 - 11:00)"));
+
+            // Malformed multi-slot missing day before second time range must fail cleanly
+            Assert.False(ScheduleParser.Parse("Mon (09:00 - 11:00), (13:00 - 15:00)").IsParsed);
+            // Trailing day without a time range must fail cleanly
+            Assert.False(ScheduleParser.Parse("Mon (09:00 - 11:00), Wed (13:00 - 15:00), Fri").IsParsed);
+        }
     }
 }

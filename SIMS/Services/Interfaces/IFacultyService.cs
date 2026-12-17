@@ -44,7 +44,7 @@ namespace SIMS.Services.Interfaces
     {
         Task<FacultyAccountSettingsViewModel> GetAccountSettingsAsync(string facultyEmail, string activeTab = "profile");
         Task<(bool Success, string Message, string? UpdatedEmail, string? UpdatedFacultyName)> UpdateFacultyProfileAsync(string currentFacultyEmail, UpdateFacultyProfileInputModel input);
-        Task<(bool Success, string Message)> ChangeFacultyPasswordAsync(string facultyEmail, ChangeFacultyPasswordInputModel input);
+        Task<(bool Success, string Message, string? NewSecurityStamp)> ChangeFacultyPasswordAsync(string facultyEmail, ChangeFacultyPasswordInputModel input);
         Task<(byte[] Content, string FileName)> ExportFacultyAccountDataJsonAsync(string facultyEmail);
     }
 

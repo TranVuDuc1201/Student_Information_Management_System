@@ -100,7 +100,7 @@ namespace SIMS.Services.Implementations
             int upcomingMeetingsCount = allMapped.Count(t => t.IsActionable && t.PreferredMeetingDate.HasValue && t.PreferredMeetingDate.Value.Date >= todayUtc);
 
             var upcomingMeetings = allMapped
-                .Where(t => t.IsActionable && t.PreferredMeetingDate.HasValue)
+                .Where(t => t.IsActionable && t.PreferredMeetingDate.HasValue && t.PreferredMeetingDate.Value.Date >= todayUtc)
                 .OrderBy(t => t.PreferredMeetingDate!.Value)
                 .Take(4)
                 .ToList();
@@ -239,33 +239,30 @@ namespace SIMS.Services.Implementations
                 return (false, "Access denied. You can only respond to advising requests addressed to you.");
             }
 
+            if (string.Equals(ticket.Status, "Closed", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"Ticket {ticket.TicketCode} is already Closed and archived, and can no longer be modified.");
+            }
+
             var nowUtc = DateTime.UtcNow;
             ticket.ResponseMessage = trimmedResponse;
             ticket.Status = normalizedStatus;
             ticket.UpdatedAt = nowUtc;
 
             var snippet = trimmedResponse.Length > 140 ? trimmedResponse.Substring(0, 140) + "..." : trimmedResponse;
-            await _context.Notifications.AddAsync(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = ticket.StudentId,
-                Category = "Advising",
-                Title = Truncate($"Advisor Replied: {ticket.TicketCode} ({ticket.Status})", 150),
-                Message = Truncate($"{faculty.FacultyName} updated your request \"{ticket.Subject}\": {snippet}", 500),
-                IsUnread = true,
-                Timestamp = nowUtc
-            });
+            await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                ticket.StudentId,
+                "Advising",
+                $"Advisor Replied: {ticket.TicketCode} ({ticket.Status})",
+                $"{faculty.FacultyName} updated your request \"{ticket.Subject}\": {snippet}"));
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = $"Advising Ticket {ticket.Status}",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Ticket: {ticket.TicketCode} ({ticket.Student.StudentCode})",
-                Timestamp = nowUtc,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                $"Advising Ticket {ticket.Status}",
+                faculty.FacultyName,
+                "Faculty",
+                $"Ticket: {ticket.TicketCode} ({ticket.Student.StudentCode})",
+                actorUserId: faculty.FacultyId,
+                targetUserId: ticket.StudentId));
 
             await _context.SaveChangesAsync();
 
@@ -307,31 +304,28 @@ namespace SIMS.Services.Implementations
                 return (false, "Access denied. You can only update advising requests addressed to you.");
             }
 
+            if (string.Equals(ticket.Status, "Closed", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"Ticket {ticket.TicketCode} is already Closed and archived, and can no longer be modified.");
+            }
+
             var nowUtc = DateTime.UtcNow;
             ticket.Status = normalizedStatus;
             ticket.UpdatedAt = nowUtc;
 
-            await _context.Notifications.AddAsync(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = ticket.StudentId,
-                Category = "Advising",
-                Title = Truncate($"Request {ticket.Status}: {ticket.TicketCode}", 150),
-                Message = Truncate($"{faculty.FacultyName} updated your request \"{ticket.Subject}\" to {ticket.Status}.", 500),
-                IsUnread = true,
-                Timestamp = nowUtc
-            });
+            await _context.Notifications.AddAsync(NotificationFactory.DirectMessage(
+                ticket.StudentId,
+                "Advising",
+                $"Request {ticket.Status}: {ticket.TicketCode}",
+                $"{faculty.FacultyName} updated your request \"{ticket.Subject}\" to {ticket.Status}."));
 
-            await _context.AuditLogs.AddAsync(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = $"Advising Ticket {ticket.Status}",
-                PerformedBy = faculty.FacultyName,
-                Role = "Faculty",
-                TargetEntity = $"Ticket: {ticket.TicketCode} ({ticket.Student.StudentCode})",
-                Timestamp = nowUtc,
-                Severity = "Info"
-            });
+            await _context.AuditLogs.AddAsync(AuditLogFactory.CreateInfo(
+                $"Advising Ticket {ticket.Status}",
+                faculty.FacultyName,
+                "Faculty",
+                $"Ticket: {ticket.TicketCode} ({ticket.Student.StudentCode})",
+                actorUserId: faculty.FacultyId,
+                targetUserId: ticket.StudentId));
 
             await _context.SaveChangesAsync();
 
@@ -350,27 +344,29 @@ namespace SIMS.Services.Implementations
                 .OrderByDescending(t => t.CreatedAt)
                 .ToListAsync();
 
-            var sb = new StringBuilder();
-            sb.AppendLine("TicketCode,StudentCode,StudentName,Category,Priority,Status,PreferredMeetingDate,Subject,StudentMessage,AdvisorResponse,CreatedAt,UpdatedAt");
+            var builder = new CsvDocumentBuilder()
+                .WithHeaders(
+                    "TicketCode", "StudentCode", "StudentName", "Category", "Priority", "Status",
+                    "PreferredMeetingDate", "Subject", "StudentMessage", "AdvisorResponse", "CreatedAt", "UpdatedAt");
 
             foreach (var t in tickets.Where(x => x.Student != null))
             {
-                sb.AppendLine(string.Join(",",
-                    CsvExportHelper.EscapeCsvField(t.TicketCode),
-                    CsvExportHelper.EscapeCsvField(t.Student.StudentCode),
-                    CsvExportHelper.EscapeCsvField(t.Student.FullName),
-                    CsvExportHelper.EscapeCsvField(t.Category),
-                    CsvExportHelper.EscapeCsvField(t.Priority),
-                    CsvExportHelper.EscapeCsvField(t.Status),
-                    CsvExportHelper.EscapeCsvField(t.PreferredMeetingDate.HasValue ? t.PreferredMeetingDate.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : ""),
-                    CsvExportHelper.EscapeCsvField(t.Subject),
-                    CsvExportHelper.EscapeCsvField(t.Message),
-                    CsvExportHelper.EscapeCsvField(t.ResponseMessage ?? ""),
-                    CsvExportHelper.EscapeCsvField(t.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)),
-                    CsvExportHelper.EscapeCsvField(t.UpdatedAt.HasValue ? t.UpdatedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "")));
+                builder.AddRow(
+                    t.TicketCode,
+                    t.Student.StudentCode,
+                    t.Student.FullName,
+                    t.Category,
+                    t.Priority,
+                    t.Status,
+                    t.PreferredMeetingDate.HasValue ? t.PreferredMeetingDate.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "",
+                    t.Subject,
+                    t.Message,
+                    t.ResponseMessage ?? "",
+                    t.CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    t.UpdatedAt.HasValue ? t.UpdatedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "");
             }
 
-            var content = CsvExportHelper.ToUtf8CsvBytes(sb.ToString());
+            var content = builder.BuildBytes();
 
             var fileName = $"SIMS_Advising_{DateTime.UtcNow:yyyyMMdd}.csv";
             return (content, fileName);

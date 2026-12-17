@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SIMS.Data;
+using SIMS.Services.Helpers;
 using SIMS.Services.Implementations;
 using SIMS.Services.Interfaces;
 
@@ -42,11 +43,14 @@ namespace SIMS
                     options.Events.OnValidatePrincipal = async context =>
                     {
                         var principal = context.Principal;
-                        var identifier = (principal?.FindFirstValue(ClaimTypes.NameIdentifier)
-                            ?? principal?.FindFirstValue(ClaimTypes.Email))?.Trim().ToLowerInvariant();
+                        var rawIdentifier = (principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? principal?.FindFirstValue(ClaimTypes.Email))?.Trim();
                         var role = principal?.FindFirstValue(ClaimTypes.Role);
+                        var claimSecurityStamp = principal?.FindFirstValue(AuthCookieHelper.SecurityStampClaimType)?.Trim();
 
-                        if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(role))
+                        if (string.IsNullOrWhiteSpace(rawIdentifier)
+                            || string.IsNullOrWhiteSpace(role)
+                            || string.IsNullOrWhiteSpace(claimSecurityStamp))
                         {
                             context.RejectPrincipal();
                             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -54,24 +58,60 @@ namespace SIMS
                         }
 
                         var db = context.HttpContext.RequestServices.GetRequiredService<SimsDbContext>();
+                        bool hasGuid = Guid.TryParse(rawIdentifier, out var entityId);
+                        var normalizedIdentifier = rawIdentifier.ToLowerInvariant();
                         bool isValidAccount;
 
                         if (string.Equals(role, "Student", StringComparison.OrdinalIgnoreCase))
                         {
-                            var student = await db.Students.AsNoTracking()
-                                .FirstOrDefaultAsync(s => s.StudentCode.ToLower() == identifier || s.Email.ToLower() == identifier);
-                            isValidAccount = student != null && !string.Equals(student.Status, "Suspended", StringComparison.OrdinalIgnoreCase);
+                            var student = hasGuid
+                                ? await db.Students.AsNoTracking()
+                                    .Where(s => s.Id == entityId)
+                                    .Select(s => new { s.Status, s.SecurityStamp })
+                                    .FirstOrDefaultAsync()
+                                : await db.Students.AsNoTracking()
+                                    .Where(s => normalizedIdentifier.Contains("@")
+                                        ? s.Email.ToLower() == normalizedIdentifier
+                                        : s.StudentCode.ToLower() == normalizedIdentifier)
+                                    .Select(s => new { s.Status, s.SecurityStamp })
+                                    .FirstOrDefaultAsync();
+
+                            isValidAccount = student != null
+                                && !string.Equals(student.Status, "Suspended", StringComparison.OrdinalIgnoreCase)
+                                && !string.Equals(student.Status, "Archived", StringComparison.OrdinalIgnoreCase)
+                                && !string.IsNullOrWhiteSpace(student.SecurityStamp)
+                                && string.Equals(student.SecurityStamp, claimSecurityStamp, StringComparison.Ordinal);
                         }
                         else if (string.Equals(role, "Faculty", StringComparison.OrdinalIgnoreCase))
                         {
-                            isValidAccount = await db.Faculties.AsNoTracking()
-                                .AnyAsync(f => f.Email.ToLower() == identifier || f.FacultyName.ToLower() == identifier);
+                            var dbStamp = hasGuid
+                                ? await db.Faculties.AsNoTracking()
+                                    .Where(f => f.FacultyId == entityId)
+                                    .Select(f => f.SecurityStamp)
+                                    .FirstOrDefaultAsync()
+                                : await db.Faculties.AsNoTracking()
+                                    .Where(f => f.Email.ToLower() == normalizedIdentifier)
+                                    .Select(f => f.SecurityStamp)
+                                    .FirstOrDefaultAsync();
+
+                            isValidAccount = !string.IsNullOrWhiteSpace(dbStamp)
+                                && string.Equals(dbStamp, claimSecurityStamp, StringComparison.Ordinal);
                         }
                         else if (string.Equals(role, "SystemAdmin", StringComparison.OrdinalIgnoreCase)
                             || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
                         {
-                            isValidAccount = await db.SystemAdmins.AsNoTracking()
-                                .AnyAsync(a => a.Email.ToLower() == identifier);
+                            var dbStamp = hasGuid
+                                ? await db.SystemAdmins.AsNoTracking()
+                                    .Where(a => a.Id == entityId)
+                                    .Select(a => a.SecurityStamp)
+                                    .FirstOrDefaultAsync()
+                                : await db.SystemAdmins.AsNoTracking()
+                                    .Where(a => a.Email.ToLower() == normalizedIdentifier)
+                                    .Select(a => a.SecurityStamp)
+                                    .FirstOrDefaultAsync();
+
+                            isValidAccount = !string.IsNullOrWhiteSpace(dbStamp)
+                                && string.Equals(dbStamp, claimSecurityStamp, StringComparison.Ordinal);
                         }
                         else
                         {
@@ -162,7 +202,10 @@ namespace SIMS
             builder.Services.AddScoped<IFacultyAdvisingService>(sp => sp.GetRequiredService<SqlFacultyService>());
             builder.Services.AddScoped<IFacultyAccountService>(sp => sp.GetRequiredService<SqlFacultyService>());
 
-            builder.Services.AddScoped<IAdminService, SqlAdminService>();
+            builder.Services.AddScoped<SqlAdminService>();
+            builder.Services.AddScoped<IAdminService>(sp => sp.GetRequiredService<SqlAdminService>());
+            builder.Services.AddScoped<IAdminEnrollmentService>(sp => sp.GetRequiredService<SqlAdminService>());
+            builder.Services.AddScoped<IAdminSupportService>(sp => sp.GetRequiredService<SqlAdminService>());
 
             var app = builder.Build();
 

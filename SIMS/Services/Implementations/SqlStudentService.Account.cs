@@ -25,29 +25,32 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-
-            var student = await _context.Students
-                .AsNoTracking()
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
+                .AsSplitQuery()
                 .Include(s => s.Enrollments)
-                .Include(s => s.Notifications)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .Include(s => s.Notifications.OrderByDescending(n => n.Timestamp).Take(30))
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
                 throw new KeyNotFoundException($"Student account with identifier '{userEmail}' was not found in the database.");
             }
 
-            var studentEmailLower = student.Email.ToLower();
-            var studentCodeLower = student.StudentCode.ToLower();
+            var studentId = student.Id;
+            var studentEmailLower = student.Email.ToLowerInvariant();
+            var studentCodeLower = student.StudentCode.ToLowerInvariant();
+            var exactTargetCode = $"student: {studentCodeLower}";
 
             var auditLogs = await _context.AuditLogs
                 .AsNoTracking()
                 .Where(a =>
-                    a.PerformedBy.ToLower().Contains(studentCodeLower) ||
-                    a.PerformedBy.ToLower().Contains(studentEmailLower) ||
-                    a.TargetEntity.ToLower().Contains(studentCodeLower) ||
-                    a.TargetEntity.ToLower().Contains(studentEmailLower))
+                    a.ActorUserId == studentId ||
+                    a.TargetUserId == studentId ||
+                    (a.ActorUserId == null && a.TargetUserId == null && (
+                        a.PerformedBy.ToLower() == studentCodeLower ||
+                        a.PerformedBy.ToLower() == studentEmailLower ||
+                        a.TargetEntity.ToLower() == exactTargetCode ||
+                        a.TargetEntity.ToLower() == studentEmailLower)))
                 .OrderByDescending(a => a.Timestamp)
                 .Take(20)
                 .ToListAsync();
@@ -125,9 +128,8 @@ namespace SIMS.Services.Implementations
                 return (false, "Invalid profile submission.", null, null);
             }
 
-            var normalizedCurrent = currentUserEmail.Trim().ToLower();
-            var student = await _context.Students
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalizedCurrent || s.StudentCode.ToLower() == normalizedCurrent);
+            var student = await BuildStudentLookupQuery(currentUserEmail, asNoTracking: false)
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -181,100 +183,80 @@ namespace SIMS.Services.Implementations
             student.Email = trimmedEmail;
 
             var performedBy = $"{student.FullName} ({student.StudentCode})";
-            if (performedBy.Length > 100) performedBy = performedBy[..100];
 
-            _context.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Student Profile Updated",
-                PerformedBy = performedBy,
-                Role = "Student",
-                TargetEntity = $"Student: {student.StudentCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Info"
-            });
+            _context.AuditLogs.Add(AuditLogFactory.CreateInfo(
+                "Student Profile Updated",
+                performedBy,
+                "Student",
+                $"Student: {student.StudentCode}",
+                actorUserId: student.Id,
+                targetUserId: student.Id));
 
-            _context.Notifications.Add(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = student.Id,
-                Category = "Security",
-                Title = "Profile Information Updated",
-                Message = $"Your profile details ({student.FullName} • {student.Email}) were updated successfully.",
-                IsUnread = true,
-                Timestamp = DateTime.UtcNow
-            });
+            _context.Notifications.Add(NotificationFactory.SecurityAlert(
+                student.Id,
+                "Profile Information Updated",
+                $"Your profile details ({student.FullName} • {student.Email}) were updated successfully."));
 
             await _context.SaveChangesAsync();
             return (true, "Your profile information has been updated and your session has been synchronized.", student.Email, student.FullName);
         }
 
-        public async Task<(bool Success, string Message)> ChangeStudentPasswordAsync(string userEmail, ChangePasswordInputModel input)
+        public async Task<(bool Success, string Message, string? NewSecurityStamp)> ChangeStudentPasswordAsync(string userEmail, ChangePasswordInputModel input)
         {
             if (string.IsNullOrWhiteSpace(userEmail))
             {
-                return (false, "Unable to verify your session. Please sign in again.");
+                return (false, "Unable to verify your session. Please sign in again.", null);
             }
 
             if (input == null || string.IsNullOrEmpty(input.CurrentPassword) || string.IsNullOrEmpty(input.NewPassword))
             {
-                return (false, "All password fields are required.");
+                return (false, "All password fields are required.", null);
             }
 
-            var normalized = userEmail.Trim().ToLower();
-            var student = await _context.Students
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: false)
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
-                return (false, "Student account could not be found.");
+                return (false, "Student account could not be found.", null);
             }
 
             if (!PasswordPolicyHelper.Verify(input.CurrentPassword, student.PasswordHash))
             {
-                return (false, "Your current password is incorrect.");
+                return (false, "Your current password is incorrect.", null);
             }
 
             if (string.Equals(input.NewPassword, input.CurrentPassword, StringComparison.Ordinal))
             {
-                return (false, "Your new password must be different from your current password.");
+                return (false, "Your new password must be different from your current password.", null);
             }
 
             var (isValidPassword, passwordError) = PasswordPolicyHelper.Validate(input.NewPassword);
             if (!isValidPassword)
             {
-                return (false, passwordError);
+                return (false, passwordError, null);
             }
 
             student.PasswordHash = PasswordPolicyHelper.Hash(input.NewPassword);
+            student.SecurityStamp = Guid.NewGuid().ToString("N");
 
             var performedBy = $"{student.FullName} ({student.StudentCode})";
-            if (performedBy.Length > 100) performedBy = performedBy[..100];
 
-            _context.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                Action = "Password Changed",
-                PerformedBy = performedBy,
-                Role = "Student",
-                TargetEntity = $"Student: {student.StudentCode}",
-                Timestamp = DateTime.UtcNow,
-                Severity = "Warning"
-            });
+            _context.AuditLogs.Add(AuditLogFactory.CreateWarning(
+                "Password Changed",
+                performedBy,
+                "Student",
+                $"Student: {student.StudentCode}",
+                actorUserId: student.Id,
+                targetUserId: student.Id));
 
-            _context.Notifications.Add(new Notification
-            {
-                Id = Guid.NewGuid(),
-                StudentId = student.Id,
-                Category = "Security",
-                Title = "Password Changed Successfully",
-                Message = "Your SIMS account password was changed. If you did not perform this action, contact System Administration immediately.",
-                IsUnread = true,
-                Timestamp = DateTime.UtcNow
-            });
+            _context.Notifications.Add(NotificationFactory.SecurityAlert(
+                student.Id,
+                "Password Changed Successfully",
+                "Your SIMS account password was changed. If you did not perform this action, contact System Administration immediately."));
 
             await _context.SaveChangesAsync();
-            return (true, "Your password has been updated securely with BCrypt encryption.");
+            return (true, "Your password has been updated securely with BCrypt encryption.", student.SecurityStamp);
         }
 
         public async Task<int> MarkAllNotificationsReadAsync(string userEmail)
@@ -284,10 +266,7 @@ namespace SIMS.Services.Implementations
                 return 0;
             }
 
-            var normalized = userEmail.Trim().ToLower();
-            var studentId = await _context.Students
-                .AsNoTracking()
-                .Where(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized)
+            var studentId = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
                 .Select(s => (Guid?)s.Id)
                 .FirstOrDefaultAsync();
 
@@ -328,15 +307,14 @@ namespace SIMS.Services.Implementations
                 throw new ArgumentException("User email or identity identifier cannot be empty.", nameof(userEmail));
             }
 
-            var normalized = userEmail.Trim().ToLower();
-            var student = await _context.Students
-                .AsNoTracking()
+            var student = await BuildStudentLookupQuery(userEmail, asNoTracking: true)
+                .AsSplitQuery()
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.Course)
                         .ThenInclude(c => c.Faculty)
                 .Include(s => s.GpaHistories)
                 .Include(s => s.Notifications)
-                .FirstOrDefaultAsync(s => s.Email.ToLower() == normalized || s.StudentCode.ToLower() == normalized);
+                .FirstOrDefaultAsync();
 
             if (student == null)
             {
@@ -409,7 +387,7 @@ namespace SIMS.Services.Implementations
                 WriteIndented = true
             });
 
-            var safeCode = string.IsNullOrWhiteSpace(student.StudentCode) ? "Student" : student.StudentCode.Trim();
+            var safeCode = CsvExportHelper.SanitizeFileNameSegment(student.StudentCode, "Student");
             var fileName = $"SIMS_PersonalData_{safeCode}_{DateTime.UtcNow:yyyyMMdd}.json";
             return (Encoding.UTF8.GetBytes(json), fileName);
         }

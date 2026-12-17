@@ -326,5 +326,196 @@ namespace SIMS.Tests
             Assert.Contains("all 4", result.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(0, await context.Notifications.CountAsync());
         }
+
+        [Fact]
+        public async Task SaveAttendanceSessionAsync_SyncOffAndSubmittedLockAndNoDuplicateAbsenceAlerts()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Sync", "sync@fpt.edu.vn");
+            var studentDraft = TestDbContextFactory.CreateStudent("BH80020", "Draft Student", "draft.att@fpt.edu.vn");
+            var studentSubmitted = TestDbContextFactory.CreateStudent("BH80021", "Submitted Student", "sub.att@fpt.edu.vn", gpa: 3.93);
+            var course = TestDbContextFactory.CreateCourse("SYN101", "Sync Guard Course", 3, faculty.FacultyId);
+
+            var enrDraft = TestDbContextFactory.CreateEnrollment(studentDraft.Id, course.CourseId, status: "In Progress");
+            enrDraft.AttendanceScore = 7.5;
+            var enrSubmitted = TestDbContextFactory.CreateEnrollment(studentSubmitted.Id, course.CourseId, status: "Submitted", totalScore: 95.0, letterGrade: "A+");
+            enrSubmitted.AttendanceScore = 10.0;
+
+            context.Faculties.Add(faculty);
+            context.Students.AddRange(studentDraft, studentSubmitted);
+            context.Courses.Add(course);
+            context.Enrollments.AddRange(enrDraft, enrSubmitted);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+
+            // 1. SyncAttendanceScoreToGradebook = false leaves AttendanceScore untouched
+            var resNoSync = await service.SaveAttendanceSessionAsync(faculty.Email, new SaveAttendanceSessionInputModel
+            {
+                CourseId = course.CourseId,
+                SessionNumber = 1,
+                SessionDate = new DateTime(2026, 10, 20),
+                TimeSlot = "09:00 - 11:30",
+                Room = "Lab 101",
+                SyncAttendanceScoreToGradebook = false,
+                Entries = new List<StudentAttendanceEntryInput>
+                {
+                    new() { EnrollmentId = enrDraft.EnrollmentId, Status = "Absent" },
+                    new() { EnrollmentId = enrSubmitted.EnrollmentId, Status = "Absent" }
+                }
+            });
+            Assert.True(resNoSync.Success);
+            Assert.Equal(7.5, (await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrDraft.EnrollmentId)).AttendanceScore);
+            Assert.Equal(10.0, (await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrSubmitted.EnrollmentId)).AttendanceScore);
+            Assert.Equal(2, await context.Notifications.CountAsync());
+
+            // 2. Re-editing session 1 with Sync = true updates Draft row, protects Submitted row, and does NOT duplicate absence notifications
+            var resSyncEdit = await service.SaveAttendanceSessionAsync(faculty.Email, new SaveAttendanceSessionInputModel
+            {
+                CourseId = course.CourseId,
+                SessionNumber = 1,
+                SessionDate = new DateTime(2026, 10, 20),
+                TimeSlot = "09:00 - 11:30",
+                Room = "Lab 102",
+                SyncAttendanceScoreToGradebook = true,
+                Entries = new List<StudentAttendanceEntryInput>
+                {
+                    new() { EnrollmentId = enrDraft.EnrollmentId, Status = "Absent" },
+                    new() { EnrollmentId = enrSubmitted.EnrollmentId, Status = "Absent" }
+                }
+            });
+            Assert.True(resSyncEdit.Success);
+            Assert.Equal(0.0, (await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrDraft.EnrollmentId)).AttendanceScore);
+            Assert.Equal(10.0, (await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrSubmitted.EnrollmentId)).AttendanceScore);
+            Assert.Equal(95.0, (await context.Enrollments.AsNoTracking().SingleAsync(e => e.EnrollmentId == enrSubmitted.EnrollmentId)).TotalScore);
+            Assert.Equal(2, await context.Notifications.CountAsync()); // Still 2, no duplicate alerts!
+        }
+
+        [Fact]
+        public async Task SaveGradesAsync_AwayFromZeroGpaUpsertAndRevertSubmittedToDraftResetsGpaToZeroAndRejectsNaN()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Round", "round@fpt.edu.vn");
+            var student = TestDbContextFactory.CreateStudent("BH80025", gpa: 0.0);
+            var course1 = TestDbContextFactory.CreateCourse("RND101", "1-Cr Course", 1, faculty.FacultyId);
+            var course2 = TestDbContextFactory.CreateCourse("RND102", "3-Cr Course", 3, faculty.FacultyId);
+            var enr1 = TestDbContextFactory.CreateEnrollment(student.Id, course1.CourseId, status: "Submitted", totalScore: 82.0, letterGrade: "A-"); // 3.7
+            var enr2 = TestDbContextFactory.CreateEnrollment(student.Id, course2.CourseId, status: "In Progress");
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.Courses.AddRange(course1, course2);
+            context.Enrollments.AddRange(enr1, enr2);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+
+            // Reject NaN
+            var nanResult = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course2.CourseId,
+                SubmitAction = "draft",
+                Grades = new List<StudentGradeUpdateInput>
+                {
+                    new() { EnrollmentId = enr2.EnrollmentId, AttendanceScore = double.NaN }
+                }
+            });
+            Assert.False(nanResult.Success);
+
+            // Publish A+ (4.0): (1*3.7 + 3*4.0) / 4 = 3.925 -> 3.93 (AwayFromZero) + SemesterGpaHistory upsert
+            var pubRes = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course2.CourseId,
+                SubmitAction = "publish",
+                Grades = new List<StudentGradeUpdateInput>
+                {
+                    new() { EnrollmentId = enr2.EnrollmentId, AttendanceScore = 10, MidtermScore = 28, AssignmentScore = 18, FinalScore = 36 }
+                }
+            });
+            Assert.True(pubRes.Success);
+            Assert.Equal(3.93, (await context.Students.AsNoTracking().SingleAsync(s => s.Id == student.Id)).Gpa);
+            Assert.Single(await context.SemesterGpaHistories.AsNoTracking().Where(h => h.StudentId == student.Id && h.Gpa == 3.93).ToListAsync());
+
+            // Revert both Submitted courses back to Draft -> GPA resets cleanly to 0.0
+            var revert1 = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course1.CourseId,
+                SubmitAction = "draft",
+                AllowOverwriteSubmitted = true,
+                Grades = new List<StudentGradeUpdateInput> { new() { EnrollmentId = enr1.EnrollmentId } }
+            });
+            var revert2 = await service.SaveGradesAsync(faculty.Email, new SaveGradebookInputModel
+            {
+                CourseId = course2.CourseId,
+                SubmitAction = "draft",
+                AllowOverwriteSubmitted = true,
+                Grades = new List<StudentGradeUpdateInput> { new() { EnrollmentId = enr2.EnrollmentId } }
+            });
+            Assert.True(revert1.Success);
+            Assert.True(revert2.Success);
+            Assert.Equal(0.0, (await context.Students.AsNoTracking().SingleAsync(s => s.Id == student.Id)).Gpa);
+        }
+
+        [Fact]
+        public async Task UpdateCourseLogisticsAsync_InvalidScheduleFormat_IsRejectedByScheduleParser()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Sched", "sched.fac@fpt.edu.vn");
+            var course = TestDbContextFactory.CreateCourse("SCH101", "Schedule Guard", 3, faculty.FacultyId, scheduleTime: "Mon, Wed (09:00 - 11:00)");
+
+            context.Faculties.Add(faculty);
+            context.Courses.Add(course);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+            var invalidRes = await service.UpdateCourseLogisticsAsync(faculty.Email, new UpdateCourseLogisticsInputModel
+            {
+                CourseId = course.CourseId,
+                ScheduleTime = "MWF 9-11",
+                Room = "Room 101"
+            });
+
+            Assert.False(invalidRes.Success);
+            Assert.Contains("schedule format", invalidRes.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("Mon, Wed (09:00 - 11:00)", (await context.Courses.AsNoTracking().SingleAsync(c => c.CourseId == course.CourseId)).ScheduleTime);
+        }
+
+        [Fact]
+        public async Task AdvisingTicketStateMachine_BlocksClosedTicketMutationsAndFiltersPastMeetings()
+        {
+            using var context = TestDbContextFactory.CreateContext();
+            var faculty = TestDbContextFactory.CreateFaculty("Dr. Advise", "advise.fac@fpt.edu.vn");
+            var student = TestDbContextFactory.CreateStudent("BH80030");
+            var closedTicket = TestDbContextFactory.CreateSupportTicket(student.Id, faculty.FacultyId, ticketCode: "ADV-2026-301", status: "Closed");
+            var pastMeetingTicket = TestDbContextFactory.CreateSupportTicket(student.Id, faculty.FacultyId, ticketCode: "ADV-2026-302", status: "Open");
+            pastMeetingTicket.PreferredMeetingDate = DateTime.UtcNow.AddDays(-5);
+
+            context.Faculties.Add(faculty);
+            context.Students.Add(student);
+            context.SupportTickets.AddRange(closedTicket, pastMeetingTicket);
+            await context.SaveChangesAsync();
+
+            var service = new SqlFacultyService(context);
+
+            var respondClosed = await service.RespondToAdvisingTicketAsync(faculty.Email, new RespondAdvisingTicketInputModel
+            {
+                TicketId = closedTicket.Id,
+                Status = "Resolved",
+                ResponseMessage = "Attempting to reopen closed ticket."
+            });
+            Assert.False(respondClosed.Success);
+            Assert.Contains("Closed", respondClosed.Message, StringComparison.OrdinalIgnoreCase);
+
+            var quickClosed = await service.QuickUpdateTicketStatusAsync(faculty.Email, new UpdateAdvisingStatusInputModel
+            {
+                TicketId = closedTicket.Id,
+                Status = "In Review"
+            });
+            Assert.False(quickClosed.Success);
+
+            var vm = await service.GetAdvisingRequestsAsync(faculty.Email);
+            Assert.Equal(0, vm.UpcomingMeetingsCount);
+            Assert.Empty(vm.UpcomingMeetings);
+        }
     }
 }

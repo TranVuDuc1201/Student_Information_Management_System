@@ -1,6 +1,8 @@
 @model SIMS.Models.ViewModels.AdminSidebarViewModel
 @{
     bool isDashboard = string.Equals(Model.ActiveMenu, "Dashboard", StringComparison.OrdinalIgnoreCase);
+    bool isEnrollments = string.Equals(Model.ActiveMenu, "Enrollments", StringComparison.OrdinalIgnoreCase);
+    bool isSupportTickets = string.Equals(Model.ActiveMenu, "SupportTickets", StringComparison.OrdinalIgnoreCase);
     bool isAuditLogs = string.Equals(Model.ActiveMenu, "AuditLogs", StringComparison.OrdinalIgnoreCase);
     bool isSettings = string.Equals(Model.ActiveMenu, "Settings", StringComparison.OrdinalIgnoreCase);
     string displayAdminName = string.IsNullOrWhiteSpace(Model.AdminName) ? "System Administrator" : Model.AdminName;
@@ -49,6 +51,26 @@
             @if (isDashboard)
             {
                 <span class="badge rounded-pill badge-soft-warning ms-auto" aria-label="@Model.ActiveCourses active courses">@Model.ActiveCourses</span>
+            }
+        </a>
+        <a asp-controller="Admin" asp-action="Enrollments"
+           class="sidebar-nav-item @(isEnrollments ? "active" : "")"
+           aria-current="@(isEnrollments ? "page" : null)">
+            <i class="bi bi-journal-plus" aria-hidden="true"></i>
+            <span>Course Assignments</span>
+            @if (Model.TotalEnrollments.HasValue)
+            {
+                <span class="badge rounded-pill badge-soft-primary ms-auto" aria-label="@Model.TotalEnrollments total enrollments">@Model.TotalEnrollments</span>
+            }
+        </a>
+        <a asp-controller="Admin" asp-action="SupportTickets"
+           class="sidebar-nav-item @(isSupportTickets ? "active" : "")"
+           aria-current="@(isSupportTickets ? "page" : null)">
+            <i class="bi bi-headset" aria-hidden="true"></i>
+            <span>Support Desk</span>
+            @if (Model.OpenSupportTicketsCount.HasValue && Model.OpenSupportTicketsCount.Value > 0)
+            {
+                <span class="badge rounded-pill badge-soft-danger ms-auto" aria-label="@Model.OpenSupportTicketsCount pending support tickets">@Model.OpenSupportTicketsCount</span>
             }
         </a>
         <a asp-controller="Admin" asp-action="AuditLogs"
@@ -125,6 +147,26 @@
                 @if (isDashboard)
                 {
                     <span class="badge rounded-pill badge-soft-warning ms-auto">@Model.ActiveCourses</span>
+                }
+            </a>
+            <a asp-controller="Admin" asp-action="Enrollments"
+               class="sidebar-nav-item mobile-admin-nav-link @(isEnrollments ? "active" : "")"
+               aria-current="@(isEnrollments ? "page" : null)">
+                <i class="bi bi-journal-plus" aria-hidden="true"></i>
+                <span>Course Assignments</span>
+                @if (Model.TotalEnrollments.HasValue)
+                {
+                    <span class="badge rounded-pill badge-soft-primary ms-auto">@Model.TotalEnrollments</span>
+                }
+            </a>
+            <a asp-controller="Admin" asp-action="SupportTickets"
+               class="sidebar-nav-item mobile-admin-nav-link @(isSupportTickets ? "active" : "")"
+               aria-current="@(isSupportTickets ? "page" : null)">
+                <i class="bi bi-headset" aria-hidden="true"></i>
+                <span>Support Desk</span>
+                @if (Model.OpenSupportTicketsCount.HasValue && Model.OpenSupportTicketsCount.Value > 0)
+                {
+                    <span class="badge rounded-pill badge-soft-danger ms-auto">@Model.OpenSupportTicketsCount</span>
                 }
             </a>
             <a asp-controller="Admin" asp-action="AuditLogs"
